@@ -1,5 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
 import {
   AbstractControl,
   FormControl,
@@ -11,6 +12,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { InvitationService } from '../../../../core/services/invitation.service';
 import { VerifyInvitationResponse } from '../../../../core/models/invitation.model';
+import { errorMessage } from '../../../../core/error-message';
 
 function passwordMatchValidator(control: AbstractControl): ValidationErrors | null {
   const password = control.get('password')?.value;
@@ -23,13 +25,14 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
 
 @Component({
   selector: 'app-set-password',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [DatePipe, ReactiveFormsModule],
   templateUrl: './set-password.component.html',
-  styleUrl: './set-password.component.css',
+  styleUrl: '../../login.page.css',
 })
 export class SetPasswordComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly invitationService = inject(InvitationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly token = signal<string>('');
   readonly isLoading = signal<boolean>(true);
@@ -53,7 +56,7 @@ export class SetPasswordComponent implements OnInit {
         validators: [Validators.required],
       }),
     },
-    { validators: [passwordMatchValidator] }
+    { validators: [passwordMatchValidator] },
   );
 
   ngOnInit(): void {
@@ -67,29 +70,30 @@ export class SetPasswordComponent implements OnInit {
     }
 
     this.token.set(token);
-    this.invitationService.verifyToken(token).subscribe({
-      next: (response) => {
-        this.userInfo.set(response.data);
-        this.isLoading.set(false);
-      },
-      error: (err) => {
-        this.isLoading.set(false);
-        if (err.status === 410) {
-          this.verifyingError.set(
-            'Liên kết kích hoạt đã hết hạn (sau 24 giờ). Vui lòng liên hệ quản trị viên để nhận liên kết mới.'
-          );
-        } else if (err.status === 400) {
-          this.verifyingError.set(
-            err.error?.message ||
-              'Liên kết không hợp lệ hoặc tài khoản đã được kích hoạt trước đó.'
-          );
-        } else {
-          this.verifyingError.set(
-            'Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.'
-          );
-        }
-      },
-    });
+    this.invitationService
+      .verifyToken(token)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.userInfo.set(response.data);
+          this.isLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.isLoading.set(false);
+          const status = this.errorStatus(err);
+          if (status === 410) {
+            this.verifyingError.set(
+              'Liên kết kích hoạt đã hết hạn (sau 24 giờ). Vui lòng liên hệ quản trị viên để nhận liên kết mới.',
+            );
+          } else if (status === 400) {
+            this.verifyingError.set(errorMessage(err));
+          } else {
+            this.verifyingError.set(
+              'Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.',
+            );
+          }
+        },
+      });
   }
 
   toggleShowPassword(): void {
@@ -101,6 +105,8 @@ export class SetPasswordComponent implements OnInit {
   }
 
   onSubmit(): void {
+    if (this.isSubmitting() || this.submitSuccess() || this.verifyingError() || !this.userInfo())
+      return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -116,28 +122,37 @@ export class SetPasswordComponent implements OnInit {
         token: this.token(),
         password,
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.isSubmitting.set(false);
           this.submitSuccess.set(true);
+          this.form.reset();
         },
-        error: (err) => {
+        error: (err: unknown) => {
           this.isSubmitting.set(false);
-          if (err.status === 410) {
+          const status = this.errorStatus(err);
+          if (status === 410) {
             this.submitError.set(
-              'Liên kết kích hoạt đã hết hạn. Vui lòng liên hệ quản trị viên để được cấp liên kết mới.'
+              'Liên kết kích hoạt đã hết hạn. Vui lòng liên hệ quản trị viên để được cấp liên kết mới.',
             );
-          } else if (err.status === 400) {
-            this.submitError.set(
-              err.error?.message ||
-                'Yêu cầu không hợp lệ hoặc liên kết này đã được sử dụng.'
-            );
+          } else if (status === 400) {
+            this.submitError.set(errorMessage(err));
           } else {
             this.submitError.set(
-              'Có lỗi xảy ra trong quá trình tạo tài khoản. Vui lòng thử lại sau.'
+              'Có lỗi xảy ra trong quá trình tạo tài khoản. Vui lòng thử lại sau.',
             );
           }
         },
       });
+  }
+
+  private errorStatus(error: unknown): number | null {
+    return typeof error === 'object' &&
+      error !== null &&
+      'status' in error &&
+      typeof error.status === 'number'
+      ? error.status
+      : null;
   }
 }

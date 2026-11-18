@@ -1,0 +1,142 @@
+<header class="preview-heading">
+  <h1>
+    {{
+      state.imageUrl()
+        ? confirmed()
+          ? 'Vùng treo rèm đã chọn'
+          : 'Xác định vị trí treo rèm'
+        : 'Xem thử rèm trong phòng của bạn'
+    }}
+  </h1>
+  <p class="muted">
+    {{
+      state.imageUrl()
+        ? 'Chọn vùng lắp đặt trên ảnh của bạn'
+        : 'Chọn ảnh không gian cần lắp rèm để bắt đầu.'
+    }}
+  </p>
+</header>
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+}
+@if (loading()) {
+  <p role="status" aria-live="polite">Đang đọc ảnh…</p>
+}
+<div class="preview-grid">
+  <section class="card">
+    <h2>{{ state.imageUrl() ? 'Ảnh phòng' : 'Bước 1 · Chọn ảnh nơi lắp đặt' }}</h2>
+    @if (state.imageUrl(); as url) {
+      <div
+        #stage
+        class="image-stage"
+        (pointerdown)="pointerDown($event)"
+        (pointermove)="pointerMove($event)"
+        (pointerup)="pointerUp($event)"
+        (pointercancel)="pointerUp($event)"
+        (lostpointercapture)="pointerUp($event)"
+      >
+        <img [src]="url" alt="Ảnh không gian lắp rèm do bạn chọn" draggable="false" />
+        <svg
+          [attr.viewBox]="viewBox()"
+          preserveAspectRatio="xMidYMid meet"
+          aria-label="Vùng chọn bốn góc treo rèm"
+        >
+          @if (state.corners().length > 1) {
+            <polygon
+              [attr.points]="polygon()"
+              fill="rgba(8,120,108,.12)"
+              stroke="#08786c"
+              stroke-width="3"
+              stroke-dasharray="10 7"
+              vector-effect="non-scaling-stroke"
+            />
+          }
+          @for (point of state.corners(); track $index; let i = $index) {
+            <g
+              role="button"
+              [attr.aria-disabled]="confirmed()"
+              [attr.tabindex]="confirmed() ? -1 : 0"
+              [attr.aria-label]="'Góc ' + (i + 1) + ': dùng phím mũi tên để điều chỉnh'"
+              (pointerdown)="pointerDown($event, i)"
+              (keydown)="moveCorner($event, i)"
+            >
+              <circle
+                [attr.cx]="point.x * state.dimensions().width"
+                [attr.cy]="point.y * state.dimensions().height"
+                [attr.r]="handleRadius()"
+                fill="#08786c"
+                stroke="white"
+                stroke-width="3"
+                vector-effect="non-scaling-stroke"
+              />
+              <text
+                [attr.x]="point.x * state.dimensions().width"
+                [attr.y]="point.y * state.dimensions().height"
+                [attr.font-size]="handleRadius() * 1.2"
+                dy=".35em"
+                text-anchor="middle"
+                fill="white"
+              >
+                {{ i + 1 }}
+              </text>
+            </g>
+          }
+        </svg>
+      </div>
+      <p aria-live="polite">{{ state.corners().length }} / 4 góc đã chọn</p>
+      <p class="muted" id="corner-instructions">
+        Chọn lần lượt góc trên trái, trên phải, dưới phải, dưới trái. Kéo từng điểm hoặc dùng phím
+        mũi tên để điều chỉnh.
+      </p>
+      @if (state.corners().length === 4 && !valid()) {
+        <p class="notice error" role="alert">
+          Vùng chọn phải là tứ giác không giao nhau và có diện tích đủ lớn. Hãy điều chỉnh các điểm.
+        </p>
+      }
+      <div class="actions">
+        <button type="button" class="secondary" (click)="resetCorners()">Chọn lại bốn góc</button
+        ><label class="button secondary" for="room-photo">Chọn ảnh khác</label>
+      </div>
+    } @else {
+      <div class="upload-zone">
+        <span class="upload-symbol" aria-hidden="true">↑</span>
+        <h3>Tải ảnh không gian cần lắp rèm</h3>
+        <p class="muted">JPG, PNG hoặc WebP · Tối đa 10 MB</p>
+        <label class="button" for="room-photo">Chọn ảnh từ thiết bị</label>
+      </div>
+    }
+    <input
+      class="file-input"
+      id="room-photo"
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      [disabled]="loading()"
+      (change)="upload($event)"
+    />
+  </section>
+  <aside class="card preview-options">
+    @if (!state.imageUrl()) {
+      <h2>Các bước thực hiện</h2>
+      <ol class="steps">
+        <li>Tải ảnh phòng</li>
+        <li>Chọn 4 góc vùng treo</li>
+        <li>Chọn loại vải</li>
+        <li>Xem thử rèm</li>
+      </ol>
+    } @else {
+      <h2>Chọn loại vải rèm</h2>
+      <p class="muted">Danh mục vải xem thử sẽ được bổ sung khi có dữ liệu hỗ trợ.</p>
+      <div class="notice">Xem trước rèm 3D · Sắp ra mắt</div>
+      @if (confirmed()) {
+        <p role="status">Đã giữ vùng chọn trong phiên làm việc này.</p>
+        <button type="button" class="secondary" (click)="confirmed.set(false)">
+          Điều chỉnh vùng chọn
+        </button>
+      } @else {
+        <button type="button" [disabled]="!valid()" (click)="confirmSelection()">
+          Xác nhận vùng chọn
+        </button>
+      }
+    }
+  </aside>
+</div>

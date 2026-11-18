@@ -1,0 +1,101 @@
+<header class="page-header">
+  <div>
+    <h1>Danh sách đơn hàng</h1>
+    <p>Tìm kiếm và lọc theo khách hàng, trạng thái hoặc nhân viên</p>
+  </div>
+  <a class="button" routerLink="/manage/orders/new">Tạo đơn hàng</a>
+</header>
+<form class="card" [formGroup]="form" (ngSubmit)="load()">
+  <h2>Tìm kiếm đơn hàng</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="order-search">Mã đơn, tên hoặc số điện thoại</label
+      ><input id="order-search" formControlName="query" type="search" />
+    </div>
+    <div class="field">
+      <label for="order-status">Trạng thái</label
+      ><select id="order-status" formControlName="status">
+        <option value="">Tất cả trạng thái</option>
+        @for (entry of statuses; track entry[0]) {
+          <option [value]="entry[0]">{{ entry[1] }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="order-customer">Khách hàng</label
+      ><select id="order-customer" formControlName="customerId">
+        <option value="">Tất cả khách hàng</option>
+        @for (c of customers(); track c.id) {
+          <option [value]="c.id">{{ c.name }} · {{ c.phone }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="order-user">Nhân viên</label
+      ><select id="order-user" formControlName="userId">
+        <option value="">Tất cả nhân viên</option>
+        @for (u of users(); track u.id) {
+          <option [value]="u.id">{{ u.name }}</option>
+        }
+      </select>
+    </div>
+  </div>
+  <div class="actions" style="margin-top: 20px">
+    <button type="submit" [disabled]="loading()">Tìm kiếm</button>
+  </div>
+</form>
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+}
+<section class="card">
+  <h2>Danh sách đơn hàng</h2>
+  @if (loading()) {
+    <p role="status">Đang tải đơn hàng…</p>
+  } @else if (!error() && !filtered().length) {
+    <p class="empty">Không có đơn hàng phù hợp.</p>
+  } @else if (!error()) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Mã đơn</th>
+            <th scope="col">Khách hàng</th>
+            <th scope="col">Ngày tạo</th>
+            <th scope="col">Trạng thái</th>
+            <th scope="col">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of visible(); track o.id) {
+            <tr>
+              <td>
+                <code [title]="o.id">{{ o.id.slice(0, 8) }}</code>
+              </td>
+              <td>
+                {{ o.customer?.name ?? 'Chưa có thông tin' }}
+                <div class="muted">{{ o.customer?.phone }}</div>
+              </td>
+              <td>{{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</td>
+              <td><app-status-badge [status]="o.status" /></td>
+              <td>
+                <a class="button secondary" [routerLink]="['/manage/orders', o.id]">Chi tiết</a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <button class="secondary" [disabled]="page() === 0" (click)="page.set(page() - 1)">
+        Trước</button
+      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} đơn</span
+      ><button
+        class="secondary"
+        [disabled]="(page() + 1) * 15 >= filtered().length"
+        (click)="page.set(page() + 1)"
+      >
+        Sau
+      </button>
+    </div>
+  }
+</section>

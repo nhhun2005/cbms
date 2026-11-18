@@ -1,0 +1,172 @@
+<header class="page-header">
+  <div>
+    <h1>Nhập, xuất và lịch sử kho</h1>
+    <p>Ghi nhận và tra cứu biến động vật tư</p>
+  </div>
+  <div class="actions">
+    <button [class.secondary]="mode() !== 'IN'" (click)="mode.set('IN')" [disabled]="busy()">
+      Nhập kho</button
+    ><button [class.secondary]="mode() !== 'OUT'" (click)="mode.set('OUT')" [disabled]="busy()">
+      Xuất kho
+    </button>
+  </div>
+</header>
+@if (error()) {
+  <p class="notice error" role="alert">
+    {{ error() }}
+    <button class="secondary" (click)="load()" [disabled]="loading() || busy()">Tải lại</button>
+  </p>
+}
+@if (success()) {
+  <p class="notice success" role="status">{{ success() }}</p>
+}
+<form class="card" [formGroup]="form" (ngSubmit)="submit()">
+  <h2>{{ mode() === 'IN' ? 'Nhập kho vật tư' : 'Xuất kho cho đơn hàng' }}</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="stock-material">Vật tư *</label
+      ><select id="stock-material" formControlName="materialId">
+        <option value="">Chọn vật tư</option>
+        @for (m of materials(); track m.id) {
+          <option [value]="m.id">{{ m.name }} · Tồn {{ m.quantity }} {{ m.unit }}</option>
+        }
+      </select>
+      @if (form.controls.materialId.touched && form.controls.materialId.invalid) {
+        <small class="field-error">Vui lòng chọn vật tư.</small>
+      }
+    </div>
+    @if (mode() === 'IN') {
+      <div class="field">
+        <label for="stock-supplier">Nhà cung cấp *</label
+        ><select id="stock-supplier" formControlName="supplierId">
+          <option value="">Chọn nhà cung cấp</option>
+          @for (s of suppliers(); track s.id) {
+            <option [value]="s.id">{{ s.name }}</option>
+          }
+        </select>
+        @if (form.controls.supplierId.touched && !form.controls.supplierId.value) {
+          <small class="field-error">Vui lòng chọn nhà cung cấp.</small>
+        }
+      </div>
+    } @else {
+      <div class="field">
+        <label for="stock-order">Đơn hàng nhận vật tư *</label
+        ><select id="stock-order" formControlName="orderId">
+          <option value="">Chọn đơn hàng</option>
+          @for (o of activeOrders(); track o.id) {
+            <option [value]="o.id">{{ o.id.slice(0, 8) }} · {{ o.customer?.name }}</option>
+          }
+        </select>
+        @if (form.controls.orderId.touched && !form.controls.orderId.value) {
+          <small class="field-error">Vui lòng chọn đơn hàng.</small>
+        }
+      </div>
+    }
+    <div class="field">
+      <label for="stock-quantity">Số lượng *</label
+      ><input id="stock-quantity" type="number" step="any" formControlName="quantity" />
+      @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+        <small class="field-error">Số lượng phải lớn hơn 0.</small>
+      }
+    </div>
+  </div>
+  <button type="submit" style="margin-top: 20px" [disabled]="busy() || loading()">
+    {{ busy() ? 'Đang ghi nhận…' : mode() === 'IN' ? 'Lưu nhập kho' : 'Lưu xuất kho' }}
+  </button>
+</form>
+<form class="card" [formGroup]="filters" (ngSubmit)="history()">
+  <h2>Bộ lọc lịch sử giao dịch</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="history-material">Vật tư</label
+      ><select id="history-material" formControlName="materialId">
+        <option value="">Tất cả vật tư</option>
+        @for (m of materials(); track m.id) {
+          <option [value]="m.id">{{ m.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="history-supplier">Nhà cung cấp</label
+      ><select id="history-supplier" formControlName="supplierId">
+        <option value="">Tất cả nhà cung cấp</option>
+        @for (s of suppliers(); track s.id) {
+          <option [value]="s.id">{{ s.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="history-type">Loại giao dịch</label
+      ><select id="history-type" formControlName="type">
+        <option value="">Nhập và xuất</option>
+        <option value="IN">Nhập</option>
+        <option value="OUT">Xuất</option>
+      </select>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="history-from">Từ ngày</label
+        ><input id="history-from" type="date" formControlName="from" />
+      </div>
+      <div class="field">
+        <label for="history-to">Đến ngày</label
+        ><input id="history-to" type="date" formControlName="to" />
+      </div>
+    </div>
+  </div>
+  <button type="submit" class="secondary" style="margin-top: 20px" [disabled]="loading() || busy()">
+    Lọc giao dịch
+  </button>
+</form>
+<section class="card">
+  <h2>Lịch sử biến động kho</h2>
+  @if (loading()) {
+    <p role="status">Đang tải lịch sử…</p>
+  } @else if (!error()) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ngày</th>
+            <th>Vật tư</th>
+            <th>Loại</th>
+            <th>Số lượng</th>
+            <th>Nguồn / đơn</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of visible(); track m.id) {
+            <tr>
+              <td>{{ m.createdAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</td>
+              <td>{{ m.materialName }}</td>
+              <td>{{ m.type === 'IN' ? 'Nhập' : 'Xuất' }}</td>
+              <td>{{ m.quantity | number: '1.0-3' }}</td>
+              <td>{{ m.supplierName ?? m.orderId?.slice(0, 8) ?? '—' }}</td>
+              <td>
+                @if (canDelete(m)) {
+                  <button class="ghost" (click)="remove(m)" [disabled]="busy()">Xóa sai sót</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!movements().length) {
+      <p class="empty">Không có giao dịch phù hợp.</p>
+    }
+    <div class="pagination">
+      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
+        Trước</button
+      ><span>Trang {{ page() + 1 }} · {{ movements().length }} giao dịch</span
+      ><button
+        class="secondary"
+        (click)="page.set(page() + 1)"
+        [disabled]="(page() + 1) * 20 >= movements().length"
+      >
+        Sau
+      </button>
+    </div>
+  }
+</section>

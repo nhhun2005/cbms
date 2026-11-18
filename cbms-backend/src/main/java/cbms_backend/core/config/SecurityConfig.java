@@ -40,7 +40,13 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
         httpSecurity
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(csrf -> csrf.disable())
+                .csrf(csrf -> csrf
+                        .requireCsrfProtectionMatcher(request -> "POST".equals(request.getMethod())
+                                && (request.getRequestURI().equals(request.getContextPath() + "/api/v1/auth/login")
+                                || request.getRequestURI().equals(request.getContextPath() + "/api/v1/auth/logout")))
+                        .csrfTokenRepository(org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler()))
+                .logout(logout -> logout.disable())
                 .authorizeHttpRequests(auth -> auth
                         // Tạm thời cho phép tất cả các request để phục vụ giai đoạn dev
                         .anyRequest().permitAll()

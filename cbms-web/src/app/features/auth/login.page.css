@@ -1,0 +1,88 @@
+:host {
+  display: block;
+}
+.auth-layout {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  min-height: 100dvh;
+}
+.auth-brand {
+  background: #183648;
+  color: #fff;
+  padding: 52px 60px;
+  display: flex;
+  flex-direction: column;
+}
+.brand {
+  color: #fff;
+  text-decoration: none;
+  font-size: 38px;
+  font-weight: 750;
+}
+.auth-brand > p {
+  color: #dcecf0;
+}
+.brand-message {
+  margin: auto 0;
+}
+.brand-message h2 {
+  color: #ffffff;
+  font-size: 36px;
+  line-height: 1.6;
+}
+.brand-message p {
+  color: #dcecf0;
+  font-size: 20px;
+}
+.auth-form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 28px;
+  background: #f3f6f8;
+}
+.auth-form form {
+  width: 100%;
+  max-width: 510px;
+  padding: 40px;
+}
+.auth-form h1 {
+  font-size: 29px;
+  margin-top: 0;
+}
+.field {
+  margin-top: 24px;
+}
+.password-input {
+  display: flex;
+  gap: 8px;
+}
+.password-input input {
+  min-width: 0;
+  flex: 1;
+}
+.login-submit {
+  display: block;
+  width: 100%;
+  margin: 28px 0 20px;
+}
+.auth-form a {
+  font-size: 16px;
+}
+@media (max-width: 800px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+  .auth-brand {
+    padding: 24px;
+  }
+  .brand-message {
+    display: none;
+  }
+  .auth-form {
+    padding: 28px 16px;
+  }
+  .auth-form form {
+    padding: 24px;
+  }
+}

@@ -1,0 +1,186 @@
+<header class="page-header">
+  <div>
+    <h1>Nhân viên và tài khoản</h1>
+    <p>Quản lý thông tin và lời mời đăng ký</p>
+  </div>
+  <button (click)="inviteOpen.set(!inviteOpen())" [disabled]="busy()">Tạo lời mời</button>
+</header>
+@if (error()) {
+  <p class="notice error" role="alert">
+    {{ error() }}
+    <button class="secondary" (click)="load()" [disabled]="loading() || busy()">Tải lại</button>
+  </p>
+}
+@if (success()) {
+  <p class="notice success" role="status">{{ success() }}</p>
+}
+@if (inviteOpen()) {
+  <form class="card" [formGroup]="form" (ngSubmit)="invite()">
+    <h2>Tạo liên kết mời nhân viên</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="invite-name">Họ và tên *</label
+        ><input id="invite-name" formControlName="name" maxlength="50" />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <small class="field-error">Họ tên có từ 2 đến 50 ký tự.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="invite-phone">Số điện thoại *</label
+        ><input id="invite-phone" type="tel" formControlName="phone" maxlength="10" />
+        @if (form.controls.phone.touched && form.controls.phone.invalid) {
+          <small class="field-error">Nhập 10 chữ số bắt đầu bằng 0.</small>
+        }
+      </div>
+      <div class="field full">
+        <label for="invite-roles">Vai trò *</label
+        ><select id="invite-roles" multiple size="4" formControlName="roleIds">
+          @for (r of roles(); track r.id) {
+            <option [value]="r.id">{{ r.name }}</option>
+          }
+        </select>
+        @if (form.controls.roleIds.touched && form.controls.roleIds.invalid) {
+          <small class="field-error">Vui lòng chọn ít nhất một vai trò.</small>
+        }
+      </div>
+    </div>
+    <div class="actions" style="margin-top: 20px">
+      <button type="submit" [disabled]="busy() || loading()">Tạo liên kết đăng ký</button
+      ><button type="button" class="secondary" (click)="inviteOpen.set(false)" [disabled]="busy()">
+        Đóng
+      </button>
+    </div>
+  </form>
+}
+@if (invitation(); as invitation) {
+  <section class="card">
+    <h2>Liên kết đăng ký đã tạo</h2>
+    <p>Hết hạn: {{ invitation.expiresAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
+    <p style="overflow-wrap: anywhere">
+      <a [href]="invitation.invitationUrl">{{ invitation.invitationUrl }}</a>
+    </p>
+    <button class="secondary" (click)="copy()">Sao chép liên kết</button>
+  </section>
+}
+@if (editing(); as user) {
+  <form class="card" [formGroup]="nameForm" (ngSubmit)="rename()">
+    <h2>Cập nhật họ tên · {{ user.name }}</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="edit-user-name">Họ và tên</label
+        ><input id="edit-user-name" formControlName="name" />
+        @if (nameForm.controls.name.touched && nameForm.controls.name.invalid) {
+          <small class="field-error">Họ tên có từ 2 đến 50 ký tự.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="edit-user-password">Mật khẩu của tài khoản được cập nhật</label
+        ><input
+          id="edit-user-password"
+          type="password"
+          formControlName="password"
+          autocomplete="off"
+        />
+        @if (nameForm.controls.password.touched && nameForm.controls.password.invalid) {
+          <small class="field-error">Mật khẩu có từ 6 đến 50 ký tự.</small>
+        }
+      </div>
+    </div>
+    <div class="actions" style="margin-top: 20px">
+      <button type="submit" [disabled]="busy()">Lưu họ tên</button
+      ><button
+        type="button"
+        class="secondary"
+        (click)="editing.set(null); nameForm.controls.password.reset()"
+        [disabled]="busy()"
+      >
+        Đóng
+      </button>
+    </div>
+  </form>
+}
+<section class="card">
+  <h2>Danh sách tài khoản nội bộ</h2>
+  <div class="field" style="margin-bottom: 24px">
+    <label for="employee-search">Tìm tên hoặc số điện thoại</label
+    ><input id="employee-search" type="search" (input)="search($event)" />
+  </div>
+  @if (loading()) {
+    <p role="status">Đang tải nhân viên…</p>
+  } @else if (!error()) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Họ tên</th>
+            <th>Số điện thoại</th>
+            <th>Vai trò</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of filtered(); track u.id) {
+            <tr>
+              <td>{{ u.name }}</td>
+              <td>{{ u.phone }}</td>
+              <td>{{ u.roles?.join(', ') || 'Chưa gán vai trò' }}</td>
+              <td>{{ u.status === 'WORKING' ? 'Đang làm' : 'Nghỉ việc' }}</td>
+              <td>
+                <div class="actions">
+                  <button class="secondary" (click)="editName(u)" [disabled]="busy()">
+                    Sửa tên</button
+                  ><button
+                    class="ghost"
+                    (click)="roleUser.set(u); roleId.reset()"
+                    [disabled]="busy()"
+                  >
+                    Vai trò</button
+                  ><button class="ghost" (click)="toggle(u)" [disabled]="busy()">
+                    {{ u.status === 'WORKING' ? 'Nghỉ việc' : 'Đi làm lại' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!filtered().length) {
+      <p class="empty">Không có nhân viên phù hợp.</p>
+    }
+  }
+</section>
+@if (roleUser(); as user) {
+  <section class="card">
+    <div class="page-header">
+      <h2>Vai trò · {{ user.name }}</h2>
+      <button class="secondary" (click)="roleUser.set(null)" [disabled]="busy()">Đóng</button>
+    </div>
+    @for (role of roles(); track role.id) {
+      @if (user.roles?.includes(role.name)) {
+        <div class="actions spaced" style="padding: 10px 0">
+          <span>{{ role.name }}</span
+          ><button class="ghost" (click)="removeRole(user, role)" [disabled]="busy()">
+            Gỡ vai trò
+          </button>
+        </div>
+      }
+    }
+    <div class="field" style="margin-top: 20px">
+      <label for="user-role">Gán thêm vai trò</label
+      ><select id="user-role" [formControl]="roleId">
+        <option value="">Chọn vai trò</option>
+        @for (role of roles(); track role.id) {
+          @if (!user.roles?.includes(role.name)) {
+            <option [value]="role.id">{{ role.name }}</option>
+          }
+        }
+      </select>
+      @if (roleId.touched && roleId.invalid) {
+        <small class="field-error">Vui lòng chọn vai trò.</small>
+      }
+    </div>
+    <button style="margin-top: 20px" (click)="assignRole()" [disabled]="busy()">Gán vai trò</button>
+  </section>
+}

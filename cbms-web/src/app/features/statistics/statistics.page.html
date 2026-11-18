@@ -1,0 +1,91 @@
+<header class="page-header">
+  <div>
+    <h1>Thống kê kinh doanh</h1>
+    <p>Số lượng đơn hàng và doanh thu theo thời gian</p>
+  </div>
+  <button class="secondary" (click)="load()" [disabled]="loading()">Làm mới</button>
+</header>
+<form class="card" (submit)="$event.preventDefault(); applyYear()">
+  <div class="actions">
+    <div class="field">
+      <label for="statistics-year">Năm</label
+      ><input id="statistics-year" type="number" [formControl]="yearControl" />
+      @if (yearControl.touched && yearControl.invalid) {
+        <small class="field-error">Nhập năm từ 2000 đến 9999.</small>
+      }
+    </div>
+    <button type="submit">Xem thống kê</button>
+  </div>
+</form>
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+}
+@if (loading()) {
+  <p role="status">Đang tải thống kê…</p>
+} @else if (!error()) {
+  <section class="card">
+    <h2>Doanh thu năm {{ year() }}</h2>
+    <p class="metric">{{ total() | currency: 'VND' : 'symbol' : '1.0-0' }}</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tháng</th>
+            <th>Số lượng đơn hàng</th>
+            <th>Doanh thu</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.month) {
+            <tr>
+              <th scope="row">Tháng {{ row.month }}</th>
+              <td>{{ row.orderCount }}</td>
+              <td>{{ row.revenue | currency: 'VND' : 'symbol' : '1.0-0' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Phân loại đơn hàng trong tháng</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="statistics-month">Tháng</label
+        ><select id="statistics-month" [value]="month()" (change)="setMonth($event)">
+          @for (row of rows(); track row.month) {
+            <option [value]="row.month">Tháng {{ row.month }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="statistics-group">Phân loại theo</label
+        ><select id="statistics-group" (change)="setGroup($event)">
+          <option value="customer">Khách hàng</option>
+          <option value="employee">Nhân viên</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-top: 24px">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ group() === 'customer' ? 'Khách hàng' : 'Nhân viên' }}</th>
+            <th>Số đơn tham gia</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of groups(); track row.id) {
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.count }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!groups().length) {
+      <p class="empty">Chưa có đơn hàng trong tháng đã chọn.</p>
+    }
+  </section>
+}

@@ -1,0 +1,89 @@
+<header class="page-header">
+  <div>
+    <h1>Tạo đơn hàng</h1>
+    <p>Chọn khách hàng, địa chỉ lắp đặt và ít nhất một rèm</p>
+  </div>
+  <a class="button secondary" routerLink="/manage/orders">Quay lại</a>
+</header>
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+  <button class="secondary" (click)="load()" [disabled]="loading()">Tải lại khách hàng</button>
+}
+@if (loading()) {
+  <p role="status">Đang tải khách hàng…</p>
+}
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <section class="card">
+    <h2>Thông tin khách hàng và nơi lắp đặt</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="new-order-customer">Khách hàng *</label
+        ><select id="new-order-customer" formControlName="customerId" (change)="customerChanged()">
+          <option value="">Chọn khách hàng</option>
+          @for (c of customers(); track c.id) {
+            <option [value]="c.id">{{ c.name }} · {{ c.phone }}</option>
+          }
+        </select>
+        @if (form.controls.customerId.touched && form.controls.customerId.invalid) {
+          <small class="field-error">Vui lòng chọn khách hàng.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="new-order-address">Địa chỉ đang hoạt động *</label
+        ><select id="new-order-address" formControlName="customerAddressId">
+          <option value="">Chọn địa chỉ lắp đặt</option>
+          @for (a of addresses(); track a.id) {
+            <option [value]="a.id">{{ a.address }}</option>
+          }
+        </select>
+        @if (form.controls.customerAddressId.touched && form.controls.customerAddressId.invalid) {
+          <small class="field-error">Vui lòng chọn địa chỉ đang hoạt động.</small>
+        }
+      </div>
+    </div>
+    <p style="margin-top: 16px">
+      <a routerLink="/manage/customers">Quản lý khách hàng và địa chỉ</a>
+    </p>
+  </section>
+  <section class="card">
+    <h2>Hạng mục rèm</h2>
+    <div formArrayName="curtains">
+      @for (curtain of curtains.controls; track curtain; let i = $index) {
+        <div class="form-grid" [formGroupName]="i" style="margin-bottom: 20px">
+          <div class="field">
+            <label [for]="'width-' + i">Rèm {{ i + 1 }} · Chiều rộng (m) *</label
+            ><input [id]="'width-' + i" type="number" step="any" formControlName="width" />
+            @if (curtain.controls.width.touched && curtain.controls.width.invalid) {
+              <small class="field-error">Chiều rộng phải lớn hơn 0.</small>
+            }
+          </div>
+          <div class="field">
+            <label [for]="'height-' + i">Chiều cao (m) *</label
+            ><input [id]="'height-' + i" type="number" step="any" formControlName="height" />
+            @if (curtain.controls.height.touched && curtain.controls.height.invalid) {
+              <small class="field-error">Chiều cao phải lớn hơn 0.</small>
+            }
+          </div>
+          @if (curtains.length > 1) {
+            <button
+              type="button"
+              class="secondary"
+              (click)="curtains.removeAt(i)"
+              [disabled]="busy()"
+            >
+              Bỏ rèm {{ i + 1 }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <button type="button" class="secondary" (click)="addCurtain()" [disabled]="busy()">
+      + Thêm hạng mục rèm
+    </button>
+  </section>
+  <div class="actions">
+    <button type="submit" [disabled]="busy() || loading()">
+      {{ busy() ? 'Đang lưu…' : 'Lưu đơn hàng' }}</button
+    ><a class="button secondary" routerLink="/manage/orders">Hủy</a>
+  </div>
+</form>

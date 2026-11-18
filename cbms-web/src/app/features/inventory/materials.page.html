@@ -1,0 +1,147 @@
+<header class="page-header">
+  <div>
+    <h1>Kho vật tư</h1>
+    <p>Danh mục vật tư và số lượng tồn hiện tại</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" routerLink="/manage/stock">Nhập / xuất kho</a
+    ><button (click)="edit()" [disabled]="busy()">Thêm vật tư</button>
+  </div>
+</header>
+@if (error()) {
+  <p class="notice error" role="alert">
+    {{ error() }} <button class="secondary" (click)="load()" [disabled]="loading()">Tải lại</button>
+  </p>
+}
+@if (success()) {
+  <p class="notice success" role="status">{{ success() }}</p>
+}
+@if (opened()) {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()">
+    <h2>{{ editing() ? 'Sửa vật tư' : 'Thêm vật tư' }}</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="material-name">Tên vật tư *</label
+        ><input id="material-name" formControlName="name" maxlength="100" />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <small class="field-error">Nhập tên từ 1 đến 100 ký tự.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="material-unit">Đơn vị *</label
+        ><input id="material-unit" formControlName="unit" maxlength="50" />
+        @if (form.controls.unit.touched && form.controls.unit.invalid) {
+          <small class="field-error">Vui lòng nhập đơn vị, tối đa 50 ký tự.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="material-price">Đơn giá (VND) *</label
+        ><input id="material-price" type="number" step="any" formControlName="price" />
+        @if (form.controls.price.touched && form.controls.price.invalid) {
+          <small class="field-error">Đơn giá phải lớn hơn hoặc bằng 0.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="material-image">Đường dẫn ảnh</label
+        ><input id="material-image" type="url" formControlName="imageUrl" />
+        @if (form.controls.imageUrl.touched && form.controls.imageUrl.invalid) {
+          <small class="field-error">Dùng URL http/https, tối đa 500 ký tự.</small>
+        }
+      </div>
+      <div class="field full">
+        <label for="material-description">Mô tả</label
+        ><textarea id="material-description" formControlName="description"></textarea>
+      </div>
+    </div>
+    <div class="actions" style="margin-top: 20px">
+      <button type="submit" [disabled]="busy()">{{ busy() ? 'Đang lưu…' : 'Lưu vật tư' }}</button
+      ><button type="button" class="secondary" (click)="opened.set(false)" [disabled]="busy()">
+        Đóng
+      </button>
+    </div>
+  </form>
+}
+@if (correction(); as m) {
+  <section class="card">
+    <h2>Sửa sai số lượng · {{ m.name }}</h2>
+    <div class="field">
+      <label for="correct-quantity">Số lượng đúng ({{ m.unit }})</label
+      ><input id="correct-quantity" type="number" step="any" [formControl]="quantity" />
+      @if (quantity.touched && quantity.invalid) {
+        <small class="field-error">Số lượng phải lớn hơn hoặc bằng 0.</small>
+      }
+    </div>
+    <div class="actions" style="margin-top: 20px">
+      <button (click)="saveCorrection()" [disabled]="busy()">Lưu điều chỉnh</button
+      ><button class="secondary" (click)="correction.set(null)" [disabled]="busy()">Hủy</button>
+    </div>
+  </section>
+}
+<section class="card">
+  <div class="field" style="margin-bottom: 24px">
+    <label for="material-search">Tìm tên hoặc mã vật tư</label
+    ><input id="material-search" type="search" (input)="search($event)" />
+  </div>
+  @if (loading()) {
+    <p role="status">Đang tải kho vật tư…</p>
+  } @else if (!error()) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Vật tư</th>
+            <th>Đơn vị</th>
+            <th>Tồn kho</th>
+            <th>Đơn giá</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of visible(); track m.id) {
+            <tr>
+              <td>
+                <strong>{{ m.name }}</strong>
+                <p class="muted">{{ m.description }}</p>
+              </td>
+              <td>{{ m.unit }}</td>
+              <td>{{ m.quantity | number: '1.0-3' }}</td>
+              <td>{{ m.price | currency: 'VND' : 'symbol' : '1.0-0' }}</td>
+              <td>
+                <div class="actions">
+                  <button class="secondary" (click)="edit(m)" [disabled]="busy()">Sửa</button
+                  ><button class="ghost" (click)="correct(m)" [disabled]="busy()">
+                    Sửa sai tồn</button
+                  ><button
+                    class="ghost"
+                    (click)="remove(m)"
+                    [disabled]="busy() || usedMaterialIds().has(m.id)"
+                    [title]="
+                      usedMaterialIds().has(m.id) ? 'Vật tư đã có giao dịch kho' : 'Xóa vật tư'
+                    "
+                  >
+                    Xóa
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!filtered().length) {
+      <p class="empty">Không có vật tư phù hợp.</p>
+    }
+    <div class="pagination">
+      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
+        Trước</button
+      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} vật tư</span
+      ><button
+        class="secondary"
+        (click)="page.set(page() + 1)"
+        [disabled]="(page() + 1) * 15 >= filtered().length"
+      >
+        Sau
+      </button>
+    </div>
+  }
+</section>

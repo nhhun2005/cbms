@@ -1,0 +1,190 @@
+<header class="page-header">
+  <div>
+    <h1>Quản lý khách hàng</h1>
+    <p>Thông tin khách hàng và địa chỉ lắp đặt</p>
+  </div>
+  <button (click)="edit()" [disabled]="busy()">Thêm khách hàng</button>
+</header>
+@if (error()) {
+  <p class="notice error" role="alert">
+    {{ error() }}
+    <button class="secondary" (click)="load()" [disabled]="loading() || busy()">Tải lại</button>
+  </p>
+}
+@if (success()) {
+  <p class="notice success" role="status">{{ success() }}</p>
+}
+@if (opened()) {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()">
+    <h2>{{ editing() ? 'Sửa khách hàng' : 'Thêm khách hàng' }}</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="customer-name">Họ và tên *</label
+        ><input id="customer-name" formControlName="name" maxlength="100" />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <small class="field-error">Họ tên có từ 2 đến 100 ký tự.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="customer-phone">Số điện thoại *</label
+        ><input
+          id="customer-phone"
+          type="tel"
+          inputmode="tel"
+          formControlName="phone"
+          maxlength="10"
+        />
+        @if (form.controls.phone.touched && form.controls.phone.invalid) {
+          <small class="field-error">Nhập 10 chữ số, bắt đầu bằng 0.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="customer-gender">Giới tính</label
+        ><select id="customer-gender" formControlName="gender">
+          <option [ngValue]="null">Không cung cấp</option>
+          <option value="MALE">Nam</option>
+          <option value="FEMALE">Nữ</option>
+          <option value="OTHER">Khác</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="customer-address">Địa chỉ liên hệ</label
+        ><input id="customer-address" formControlName="address" maxlength="255" />
+        @if (form.controls.address.touched && form.controls.address.invalid) {
+          <small class="field-error">Địa chỉ tối đa 255 ký tự.</small>
+        }
+      </div>
+    </div>
+    <div class="actions" style="margin-top: 20px">
+      <button type="submit" [disabled]="busy()">
+        {{ busy() ? 'Đang lưu…' : 'Lưu khách hàng' }}</button
+      ><button type="button" class="secondary" (click)="opened.set(false)" [disabled]="busy()">
+        Đóng
+      </button>
+    </div>
+  </form>
+}
+<section class="card">
+  <div class="field" style="margin-bottom: 24px">
+    <label for="customer-search">Tìm mã, tên hoặc số điện thoại</label
+    ><input id="customer-search" type="search" (input)="search($event)" />
+  </div>
+  @if (loading()) {
+    <p role="status">Đang tải khách hàng…</p>
+  } @else if (!error()) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mã khách</th>
+            <th>Họ và tên</th>
+            <th>Số điện thoại</th>
+            <th>Địa chỉ</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of visible(); track c.id) {
+            <tr>
+              <td>
+                <code [title]="c.id">{{ c.id.slice(0, 8) }}</code>
+              </td>
+              <td>{{ c.name }}</td>
+              <td>{{ c.phone }}</td>
+              <td>{{ c.addresses.length }} địa chỉ</td>
+              <td>
+                <div class="actions">
+                  <button class="secondary" (click)="select(c)" [disabled]="busy()">Địa chỉ</button
+                  ><button class="ghost" (click)="edit(c)" [disabled]="busy()">Sửa</button
+                  ><button class="ghost" (click)="remove(c)" [disabled]="busy()">Xóa</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!filtered().length) {
+      <p class="empty">Không có khách hàng phù hợp.</p>
+    }
+    <div class="pagination">
+      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
+        Trước</button
+      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} khách hàng</span
+      ><button
+        class="secondary"
+        (click)="page.set(page() + 1)"
+        [disabled]="(page() + 1) * 15 >= filtered().length"
+      >
+        Sau
+      </button>
+    </div>
+  }
+</section>
+@if (selected(); as c) {
+  <section class="card">
+    <div class="page-header">
+      <div>
+        <h2>Địa chỉ · {{ c.name }}</h2>
+        <p>{{ c.phone }}</p>
+      </div>
+      <div class="actions">
+        <button (click)="editAddress()" [disabled]="busy()">Thêm địa chỉ</button
+        ><button class="secondary" (click)="selected.set(null)" [disabled]="busy()">Đóng</button>
+      </div>
+    </div>
+    @for (a of c.addresses; track a.id) {
+      <article style="padding: 18px 0; border-bottom: 1px solid var(--border)">
+        <div class="actions spaced">
+          <div>
+            <strong>{{ a.type === 'RESIDENTIAL' ? 'Nhà riêng' : 'Văn phòng' }}</strong>
+            <p>{{ a.address }}</p>
+            <span class="muted">{{ a.isActive ? 'Đang sử dụng' : 'Ngừng sử dụng' }}</span>
+          </div>
+          <div class="actions">
+            <button class="secondary" (click)="editAddress(a)" [disabled]="busy()">Sửa</button
+            ><button class="ghost" (click)="toggleAddress(a)" [disabled]="busy()">
+              {{ a.isActive ? 'Ngừng dùng' : 'Kích hoạt lại' }}</button
+            ><button class="ghost" (click)="deleteAddress(a)" [disabled]="busy()">Xóa</button>
+          </div>
+        </div>
+      </article>
+    }
+    @if (!c.addresses.length) {
+      <p class="empty">Khách hàng chưa có địa chỉ lắp đặt.</p>
+    }
+    @if (addressOpen()) {
+      <form [formGroup]="addressForm" (ngSubmit)="saveAddress()" style="margin-top: 24px">
+        <h3>{{ editingAddress() ? 'Sửa địa chỉ' : 'Thêm địa chỉ khách hàng' }}</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="address-type">Loại địa chỉ *</label
+            ><select id="address-type" formControlName="type">
+              <option value="RESIDENTIAL">Nhà riêng</option>
+              <option value="OFFICE">Văn phòng</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="address-text">Địa chỉ *</label
+            ><input id="address-text" formControlName="address" maxlength="255" />
+            @if (addressForm.controls.address.touched && addressForm.controls.address.invalid) {
+              <small class="field-error">Nhập địa chỉ, tối đa 255 ký tự.</small>
+            }
+          </div>
+        </div>
+        <div class="notice">Google Maps · Sắp ra mắt</div>
+        <div class="actions">
+          <button type="submit" [disabled]="busy()">Lưu địa chỉ</button
+          ><button
+            type="button"
+            class="secondary"
+            (click)="addressOpen.set(false)"
+            [disabled]="busy()"
+          >
+            Hủy
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+}

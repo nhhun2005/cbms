@@ -1,0 +1,227 @@
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { Curtain, Order, OrderStatus, User } from '../../core/models/domain.models';
+import { errorMessage } from '../../core/error-message';
+import { StatusBadgeComponent } from '../../shared/status-badge.component';
+import { ConfirmationService } from '../../shared/confirmation.service';
+import { positiveNumber } from '../../shared/validators';
+import { SessionService } from '../auth/session.service';
+import { EmployeeApi } from '../employees/employee.api';
+import { InventoryApi } from '../inventory/inventory.api';
+import { InvoiceApi } from '../invoices/invoice.api';
+import { OrderApi } from './order.api';
+import {
+  actionLabels,
+  canChangeAddress,
+  canEditOrder,
+  employeeTransition,
+  nextStatus,
+} from './order-policy';
+
+@Component({
+  selector: 'app-order-detail',
+  imports: [DatePipe, DecimalPipe, RouterLink, ReactiveFormsModule, StatusBadgeComponent],
+  templateUrl: './order-detail.page.html',
+})
+export class OrderDetailPage implements OnInit {
+  private readonly api = inject(OrderApi);
+  private readonly staffApi = inject(EmployeeApi);
+  private readonly inventory = inject(InventoryApi);
+  private readonly invoiceApi = inject(InvoiceApi);
+  readonly session = inject(SessionService);
+  private readonly confirm = inject(ConfirmationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly employee = this.route.snapshot.data['employee'] === true;
+  readonly order = signal<Order | null>(null);
+  readonly users = signal<User[]>([]);
+  readonly loading = signal(true);
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly success = signal('');
+  readonly deletable = signal(false);
+  readonly editingCurtain = signal<string | null>(null);
+  readonly curtainOpen = signal(false);
+  readonly labels = actionLabels;
+  readonly canEdit = canEditOrder;
+  readonly changeAddress = canChangeAddress;
+  readonly transition = computed(() => {
+    const order = this.order();
+    return order
+      ? this.employee
+        ? employeeTransition(order, this.session.user()?.id ?? '')
+        : nextStatus[order.status]
+      : undefined;
+  });
+  readonly curtainForm = new FormGroup({
+    width: new FormControl<number | null>(null, [Validators.required, positiveNumber]),
+    height: new FormControl<number | null>(null, [Validators.required, positiveNumber]),
+  });
+  readonly assignment = new FormGroup({
+    userId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    role: new FormControl<'SEWER' | 'INSTALLER'>('SEWER', { nonNullable: true }),
+  });
+  readonly addressControl = new FormControl('', {
+    nonNullable: true,
+    validators: Validators.required,
+  });
+  private id = '';
+  private requestVersion = 0;
+  ngOnInit(): void {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.id = params.get('id') ?? '';
+      void this.load();
+    });
+  }
+  async load(): Promise<void> {
+    const version = ++this.requestVersion;
+    this.loading.set(true);
+    this.error.set('');
+    this.order.set(null);
+    this.deletable.set(false);
+    try {
+      const order = await firstValueFrom(this.api.get(this.id));
+      if (version !== this.requestVersion) return;
+      if (
+        this.employee &&
+        !order.assignments.some((a) => a.userId === this.session.user()?.id && a.role !== 'CREATOR')
+      ) {
+        this.error.set('Đơn hàng này không được phân công cho bạn.');
+        return;
+      }
+      this.order.set(order);
+      this.addressControl.setValue(order.customerAddress?.id ?? '');
+      if (!this.employee) {
+        const [users, movements, invoices] = await Promise.all([
+          firstValueFrom(this.staffApi.list()),
+          firstValueFrom(this.inventory.history()),
+          firstValueFrom(this.invoiceApi.list()),
+        ]);
+        if (version !== this.requestVersion) return;
+        this.users.set(users.filter((u) => u.status === 'WORKING'));
+        this.deletable.set(
+          order.status === 'ORDERED' &&
+            !movements.some((m) => m.orderId === order.id) &&
+            !invoices.some((i) => i.orderId === order.id),
+        );
+      }
+    } catch (e) {
+      if (version === this.requestVersion) this.error.set(errorMessage(e));
+    } finally {
+      if (version === this.requestVersion) this.loading.set(false);
+    }
+  }
+  async mutate(action: () => Promise<unknown>, message: string): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.success.set('');
+    try {
+      await action();
+      this.success.set(message);
+      await this.load();
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  async status(status: OrderStatus): Promise<void> {
+    if (
+      !(await this.confirm.ask(
+        status === 'CANCELED' ? 'Hủy đơn hàng?' : 'Cập nhật tiến độ?',
+        status === 'CANCELED'
+          ? 'Đơn hàng sẽ bị hủy và vật tư đã xuất sẽ được hoàn lại kho.'
+          : 'Xác nhận chuyển đơn hàng sang bước tiếp theo?',
+        status === 'CANCELED',
+      ))
+    )
+      return;
+    await this.mutate(
+      () => firstValueFrom(this.api.status(this.id, status)),
+      'Đã cập nhật trạng thái.',
+    );
+  }
+  editCurtain(curtain?: Curtain): void {
+    this.editingCurtain.set(curtain?.id ?? null);
+    this.curtainOpen.set(true);
+    this.curtainForm.reset({ width: curtain?.width ?? null, height: curtain?.height ?? null });
+  }
+  async saveCurtain(): Promise<void> {
+    if (this.curtainForm.invalid) {
+      this.curtainForm.markAllAsTouched();
+      return;
+    }
+    const raw = this.curtainForm.getRawValue();
+    const value = { width: raw.width!, height: raw.height! };
+    const id = this.editingCurtain();
+    await this.mutate(async () => {
+      await firstValueFrom(
+        id ? this.api.updateCurtain(id, value) : this.api.addCurtain(this.id, value),
+      );
+      this.curtainOpen.set(false);
+    }, 'Đã lưu hạng mục rèm.');
+  }
+  async deleteCurtain(id: string): Promise<void> {
+    if (await this.confirm.ask('Xóa hạng mục rèm?', 'Hạng mục này sẽ bị xóa khỏi đơn hàng.', true))
+      await this.mutate(() => firstValueFrom(this.api.deleteCurtain(id)), 'Đã xóa rèm.');
+  }
+  async assign(): Promise<void> {
+    if (this.assignment.invalid) {
+      this.assignment.markAllAsTouched();
+      return;
+    }
+    const value = this.assignment.getRawValue();
+    await this.mutate(
+      () => firstValueFrom(this.api.assign(this.id, value.userId, value.role)),
+      'Đã phân công nhân viên.',
+    );
+  }
+  async removeAssignment(id: string): Promise<void> {
+    if (
+      await this.confirm.ask(
+        'Gỡ phân công?',
+        'Nhân viên sẽ không còn được phân công công việc này.',
+        true,
+      )
+    )
+      await this.mutate(
+        () => firstValueFrom(this.api.removeAssignment(this.id, id)),
+        'Đã gỡ phân công.',
+      );
+  }
+  async saveAddress(): Promise<void> {
+    if (this.addressControl.invalid) return;
+    await this.mutate(
+      () => firstValueFrom(this.api.address(this.id, this.addressControl.value)),
+      'Đã cập nhật địa chỉ.',
+    );
+  }
+  async deleteOrder(): Promise<void> {
+    if (
+      this.busy() ||
+      !this.deletable() ||
+      !(await this.confirm.ask(
+        'Xóa đơn hàng?',
+        'Đơn hàng sẽ bị xóa vĩnh viễn. Thao tác này khác với hủy đơn hàng.',
+        true,
+      ))
+    )
+      return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await firstValueFrom(this.api.delete(this.id));
+      await this.router.navigate(['/manage/orders']);
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

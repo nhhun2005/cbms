@@ -1,0 +1,196 @@
+<header class="page-header">
+  <div>
+    <h1>{{ employee ? 'Chi tiết công việc' : 'Chi tiết đơn hàng' }}</h1>
+    <p>
+      <code>{{ order()?.id }}</code>
+    </p>
+  </div>
+  <a class="button secondary" [routerLink]="employee ? '/employee/work' : '/manage/orders'"
+    >Quay lại danh sách</a
+  >
+</header>
+@if (error()) {
+  <div class="notice error" role="alert">
+    {{ error() }}
+    <button class="secondary" (click)="load()" [disabled]="loading() || busy()">Tải lại</button>
+  </div>
+}
+@if (success()) {
+  <p class="notice success" role="status">{{ success() }}</p>
+}
+@if (loading()) {
+  <p role="status">Đang tải thông tin đơn hàng…</p>
+}
+@if (order(); as o) {
+  <section class="card">
+    <div class="page-header">
+      <h2>{{ o.customer?.name ?? 'Thông tin đơn hàng' }}</h2>
+      <app-status-badge [status]="o.status" />
+    </div>
+    <div class="form-grid">
+      <p><strong>Khách hàng</strong><br />{{ o.customer?.name }} · {{ o.customer?.phone }}</p>
+      <p><strong>Ngày tạo</strong><br />{{ o.createdAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
+      <p class="full">
+        <strong>Địa chỉ lắp đặt</strong><br />{{ o.customerAddress?.address ?? 'Chưa có địa chỉ' }}
+      </p>
+    </div>
+    @if (employee) {
+      <div class="notice">Google Maps · Sắp ra mắt</div>
+    } @else if (changeAddress(o)) {
+      <div class="actions">
+        <label for="detail-address">Đổi địa chỉ</label
+        ><select
+          id="detail-address"
+          style="flex: 1; min-width: 180px"
+          [formControl]="addressControl"
+        >
+          @for (a of o.customer?.addresses ?? []; track a.id) {
+            @if (a.isActive) {
+              <option [value]="a.id">{{ a.address }}</option>
+            }
+          }</select
+        ><button
+          class="secondary"
+          (click)="saveAddress()"
+          [disabled]="
+            busy() || addressControl.invalid || addressControl.value === o.customerAddress?.id
+          "
+        >
+          Lưu địa chỉ
+        </button>
+      </div>
+    }
+  </section>
+  <div class="split-grid">
+    <section class="card">
+      <div class="page-header">
+        <h2>Hạng mục rèm</h2>
+        @if (!employee && canEdit(o)) {
+          <button class="secondary" (click)="editCurtain()" [disabled]="busy()">Thêm rèm</button>
+        }
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hạng mục</th>
+              <th>Kích thước (m)</th>
+              @if (!employee && canEdit(o)) {
+                <th>Thao tác</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of o.curtains; track c.id; let i = $index) {
+              <tr>
+                <td>Rèm {{ i + 1 }}</td>
+                <td>{{ c.width | number: '1.0-3' }} × {{ c.height | number: '1.0-3' }}</td>
+                @if (!employee && canEdit(o)) {
+                  <td>
+                    <div class="actions">
+                      <button class="secondary" (click)="editCurtain(c)" [disabled]="busy()">
+                        Sửa</button
+                      ><button
+                        class="ghost"
+                        (click)="deleteCurtain(c.id)"
+                        [disabled]="busy() || o.curtains.length <= 1"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (curtainOpen() && !employee && canEdit(o)) {
+        <form [formGroup]="curtainForm" (ngSubmit)="saveCurtain()" style="margin-top: 24px">
+          <h3>{{ editingCurtain() ? 'Sửa rèm' : 'Thêm rèm' }}</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="curtain-width">Chiều rộng (m)</label
+              ><input id="curtain-width" type="number" step="any" formControlName="width" />
+              @if (curtainForm.controls.width.touched && curtainForm.controls.width.invalid) {
+                <small class="field-error">Chiều rộng phải lớn hơn 0.</small>
+              }
+            </div>
+            <div class="field">
+              <label for="curtain-height">Chiều cao (m)</label
+              ><input id="curtain-height" type="number" step="any" formControlName="height" />
+              @if (curtainForm.controls.height.touched && curtainForm.controls.height.invalid) {
+                <small class="field-error">Chiều cao phải lớn hơn 0.</small>
+              }
+            </div>
+          </div>
+          <div class="actions" style="margin-top: 20px">
+            <button type="submit" [disabled]="busy()">Lưu rèm</button
+            ><button type="button" class="secondary" (click)="curtainOpen.set(false)">Đóng</button>
+          </div>
+        </form>
+      }
+    </section>
+    <aside class="card">
+      <h2>Cập nhật trạng thái</h2>
+      <app-status-badge [status]="o.status" />
+      <div class="stack" style="margin-top: 24px">
+        @if (transition(); as next) {
+          <button (click)="status(next)" [disabled]="busy()">{{ labels[o.status] }}</button>
+        }
+        @if (!employee && o.status === 'ORDERED') {
+          <button class="danger" (click)="status('CANCELED')" [disabled]="busy()">
+            Hủy đơn hàng
+          </button>
+        }
+        @if (!employee && deletable()) {
+          <button class="ghost" (click)="deleteOrder()" [disabled]="busy()">Xóa đơn hàng</button>
+        }
+      </div>
+    </aside>
+  </div>
+  <section class="card">
+    <h2>Nhân viên phụ trách</h2>
+    @for (a of o.assignments; track a.id) {
+      <div class="actions spaced" style="padding: 14px 0; border-bottom: 1px solid var(--border)">
+        <p>
+          {{ a.userName }} ·
+          {{
+            a.role === 'CREATOR' ? 'Người tạo đơn' : a.role === 'SEWER' ? 'Thợ may' : 'Thợ lắp đặt'
+          }}
+        </p>
+        @if (!employee && a.role !== 'CREATOR') {
+          <button class="secondary" (click)="removeAssignment(a.id)" [disabled]="busy()">
+            Gỡ phân công
+          </button>
+        }
+      </div>
+    }
+    @if (!employee) {
+      <form [formGroup]="assignment" (ngSubmit)="assign()" style="margin-top: 24px">
+        <div class="form-grid">
+          <div class="field">
+            <label for="assign-user">Nhân viên đang làm việc</label
+            ><select id="assign-user" formControlName="userId">
+              <option value="">Chọn nhân viên</option>
+              @for (u of users(); track u.id) {
+                <option [value]="u.id">{{ u.name }} · {{ u.phone }}</option>
+              }
+            </select>
+            @if (assignment.controls.userId.touched && assignment.controls.userId.invalid) {
+              <small class="field-error">Vui lòng chọn nhân viên.</small>
+            }
+          </div>
+          <div class="field">
+            <label for="assign-role">Công việc</label
+            ><select id="assign-role" formControlName="role">
+              <option value="SEWER">May rèm</option>
+              <option value="INSTALLER">Lắp đặt</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" style="margin-top: 20px" [disabled]="busy()">Phân công</button>
+      </form>
+    }
+  </section>
+}

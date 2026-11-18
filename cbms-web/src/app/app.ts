@@ -1,12 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { ConfirmationDialogComponent } from './shared/confirmation-dialog.component';
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, ConfirmationDialogComponent],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly title = signal('cbms-web');
-}
+export class App {}

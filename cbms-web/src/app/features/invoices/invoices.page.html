@@ -1,0 +1,204 @@
+<header class="page-header">
+  <div>
+    <h1>Hóa đơn và yêu cầu</h1>
+    <p>Tiếp nhận yêu cầu và quản lý hóa đơn khách hàng</p>
+  </div>
+  <button class="secondary" (click)="load()" [disabled]="loading() || busy()">Làm mới</button>
+</header>
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+}
+@if (success()) {
+  <p class="notice success" role="status">{{ success() }}</p>
+}
+@if (loading()) {
+  <p role="status">Đang tải hóa đơn…</p>
+}
+<section class="card">
+  <h2>Yêu cầu xuất hóa đơn</h2>
+  @if (requests(); as queue) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Đơn hàng</th>
+            <th>Ngày yêu cầu</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of queue.content; track r.orderId) {
+            <tr>
+              <td>{{ orderName(r.orderId) }}</td>
+              <td>{{ r.requestedAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</td>
+              <td>{{ r.status === 'ISSUED' ? 'Đã xuất' : 'Chờ xuất' }}</td>
+              <td>
+                @if (eligible(r)) {
+                  <button class="secondary" (click)="chooseRequest(r)" [disabled]="busy()">
+                    Lập hóa đơn
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!queue.content.length) {
+      <p class="empty">Chưa có yêu cầu xuất hóa đơn.</p>
+    }
+    <div class="pagination">
+      <button
+        class="secondary"
+        (click)="loadQueue(requestPage() - 1)"
+        [disabled]="queue.first || loading() || busy()"
+      >
+        Trước</button
+      ><span>Trang {{ queue.number + 1 }} · {{ queue.totalElements }} yêu cầu</span
+      ><button
+        class="secondary"
+        (click)="loadQueue(requestPage() + 1)"
+        [disabled]="queue.last || loading() || busy()"
+      >
+        Sau
+      </button>
+    </div>
+  }
+</section>
+@if (selected(); as invoice) {
+  <section class="card">
+    <div class="page-header">
+      <div>
+        <h2>
+          Hóa đơn <code>{{ invoice.id.slice(0, 8) }}</code>
+        </h2>
+        <p>{{ invoice.customerName }} · {{ invoice.customerPhone }}</p>
+      </div>
+      @if (canEditInvoice(invoice)) {
+        <button class="secondary" (click)="editing.set(!editing())" [disabled]="busy()">
+          {{ editing() ? 'Đóng chỉnh sửa' : 'Sửa hóa đơn' }}
+        </button>
+      }
+    </div>
+    <p>
+      Mã đơn: <code>{{ invoice.orderId }}</code>
+    </p>
+    <p>Ngày lập: {{ invoice.issuedAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
+    <div class="summary-grid">
+      <div>
+        <p class="muted">Tiền vật tư</p>
+        <h3>{{ invoice.subtotal | currency: 'VND' : 'symbol' : '1.0-0' }}</h3>
+      </div>
+      <div>
+        <p class="muted">Thuế · Giảm giá</p>
+        <h3>{{ invoice.taxRate * 100 | number: '1.0-2' }}% · {{ invoice.discount }}%</h3>
+      </div>
+      <div>
+        <p class="muted">Tổng tiền</p>
+        <h3>{{ invoice.total | currency: 'VND' : 'symbol' : '1.0-0' }}</h3>
+      </div>
+    </div>
+  </section>
+}
+@if (selectedRequest() || editing()) {
+  <form class="card" (submit)="$event.preventDefault(); save()">
+    <h2>
+      {{
+        editing() ? 'Cập nhật hóa đơn' : 'Lập hóa đơn · ' + orderName(selectedRequest()!.orderId)
+      }}
+    </h2>
+    <div class="actions" style="margin-bottom: 24px">
+      <button
+        type="button"
+        [class.secondary]="mode() !== 'discount'"
+        (click)="mode.set('discount')"
+      >
+        Giảm theo tỷ lệ</button
+      ><button type="button" [class.secondary]="mode() !== 'custom'" (click)="mode.set('custom')">
+        Tổng tiền tùy chỉnh
+      </button>
+    </div>
+    @if (mode() === 'discount') {
+      <div class="field">
+        <label for="invoice-discount">Tỷ lệ giảm giá (%)</label
+        ><input id="invoice-discount" type="number" step="any" [formControl]="discount" />
+        @if (discount.touched && discount.invalid) {
+          <small class="field-error">Tỷ lệ giảm từ 0 đến 100%.</small>
+        }
+      </div>
+    } @else {
+      <div class="field">
+        <label for="invoice-custom">Tổng tiền thanh toán (VND)</label
+        ><input id="invoice-custom" type="number" step="any" [formControl]="customPrice" />
+        @if (customPrice.touched && customPrice.invalid) {
+          <small class="field-error">Tổng tiền phải lớn hơn hoặc bằng 0.</small>
+        }
+      </div>
+    }
+    <div class="actions" style="margin-top: 24px">
+      <button type="submit" [disabled]="busy() || loading()">
+        {{ busy() ? 'Đang lưu…' : 'Xác nhận hóa đơn' }}</button
+      ><button
+        type="button"
+        class="secondary"
+        (click)="selectedRequest.set(null); editing.set(false)"
+        [disabled]="busy()"
+      >
+        Hủy
+      </button>
+    </div>
+  </form>
+}
+<section class="card">
+  <h2>Danh sách hóa đơn</h2>
+  <div class="field" style="margin-bottom: 24px">
+    <label for="invoice-search">Tìm khách hàng, số điện thoại hoặc mã đơn</label
+    ><input id="invoice-search" type="search" (input)="search($event)" />
+  </div>
+  @if (!loading() && !error()) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mã hóa đơn</th>
+            <th>Khách hàng</th>
+            <th>Ngày lập</th>
+            <th>Tổng tiền</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of visible(); track i.id) {
+            <tr>
+              <td>
+                <code [title]="i.id">{{ i.id.slice(0, 8) }}</code>
+              </td>
+              <td>{{ i.customerName }}</td>
+              <td>{{ i.issuedAt | date: 'dd/MM/yyyy' : '+0700' }}</td>
+              <td>{{ i.total | currency: 'VND' : 'symbol' : '1.0-0' }}</td>
+              <td>
+                <button class="secondary" (click)="detail(i)" [disabled]="busy()">Chi tiết</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!filtered().length) {
+      <p class="empty">Không có hóa đơn phù hợp.</p>
+    }
+    <div class="pagination">
+      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
+        Trước</button
+      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} hóa đơn</span
+      ><button
+        class="secondary"
+        (click)="page.set(page() + 1)"
+        [disabled]="(page() + 1) * 15 >= filtered().length"
+      >
+        Sau
+      </button>
+    </div>
+  }
+</section>
