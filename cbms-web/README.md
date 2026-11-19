@@ -1,5 +1,7 @@
 # CBMS Web
 
+**Cập nhật19/11/2026:** Blocker database trong lần triển khai ban đầu đã được xử lý sau phê duyệt: repair đúng history V1/V2, áp dụng V7; backend đã khởi động và8 smoke checks HTTP thật qua. Chưa thử đăng nhập bằng tài khoản thật hay CRUD E2E. Xem [biên bản khôi phục](../docs/flyway-startup-repair-plan.md).
+
 Frontend Angular 22.1 cho hệ thống quản lý kinh doanh rèm cửa. Các page nghiệp vụ dùng HttpClient với backend thật; không có mock API hoặc dữ liệu demo trong ứng dụng.
 
 ## Môi trường và chạy development

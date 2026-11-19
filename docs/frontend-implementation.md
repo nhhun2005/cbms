@@ -1,5 +1,7 @@
 # Frontend CBMS — triển khai và tích hợp
 
+**Cập nhật19/11/2026:** Blocker database trong lần triển khai ban đầu đã được xử lý sau phê duyệt: repair đúng history V1/V2, áp dụng V7; backend đã khởi động và8 smoke checks HTTP thật qua. Chưa thử đăng nhập bằng tài khoản thật hay CRUD E2E. Xem [biên bản khôi phục](flyway-startup-repair-plan.md).
+
 Nguồn: `SRS_updated.docx`, `SRS.md`, controller/DTO/service hiện tại, đủ32 board Penpot qua MCP. Chỉ thị mới: Maps Sắp ra mắt; Three.js hoãn; thêm login/logout backend nhưng giữ permitAll. Không thay đổi schema/migration hay các thay đổi backend có sẵn.
 
 ## Kế hoạch

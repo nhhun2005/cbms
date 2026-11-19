@@ -1,5 +1,7 @@
 # Báo cáo triển khai frontend CBMS
 
+**Cập nhật19/11/2026:** Blocker database trong lần triển khai ban đầu đã được xử lý sau phê duyệt: repair đúng history V1/V2, áp dụng V7; backend đã khởi động và8 smoke checks HTTP thật qua. Chưa thử đăng nhập bằng tài khoản thật hay CRUD E2E. Xem [biên bản khôi phục](flyway-startup-repair-plan.md).
+
 Ngày kiểm chứng: **19/11/2026, Asia/Saigon**.
 
 ## A. Tổng quan và trạng thái
