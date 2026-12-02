@@ -1,0 +1,49 @@
+{
+  "status": "committed_verified",
+  "approved_by_user": true,
+  "backup_directory": "/home/nghhuan2005/.local/state/cbms/backups/demo-reset-2026-11-19T01-52-05.095602323Z",
+  "backup_sha256": "6792f4b516ee1c8a988da9c29b899a01fd51c9dfa3ba6189132049836bba50ba",
+  "seed_manifest_sha256": "bfccac05b40dc4a5e98ba48b0d014abbda1abb466981dc2a5823a7640ed3ba6f",
+  "preserved_owner": true,
+  "preserved_rbac": true,
+  "preserved_schema_and_flyway": true,
+  "tax_rate": 0.1,
+  "validation": "Counts, constraints, owner, RBAC, schema, assignments, addresses, stock balances, stock chronology, invoices, status distribution and dates passed",
+  "counts": {
+    "roles": 4,
+    "stock_movements": 44,
+    "role_permissions": 33,
+    "flyway_schema_history": 7,
+    "invoice_requests": 3,
+    "order_assignments": 54,
+    "materials": 8,
+    "customer_information": 10,
+    "user_roles": 7,
+    "users": 7,
+    "suppliers": 3,
+    "invoices": 2,
+    "orders": 18,
+    "permissions": 16,
+    "curtains": 36,
+    "customer_addresses": 12
+  },
+  "committed_at": "2026-11-19T01:52:22.822261213Z",
+  "http_verification": {
+    "status": "passed",
+    "requests": 76,
+    "demo_logins": 6,
+    "demo_logouts": 6,
+    "public_order_lookups": 18,
+    "domain_records_created_by_checks": 0
+  },
+  "backend_restart": {
+    "status": "passed",
+    "purpose": "Clear old in-memory sessions and invitation tokens",
+    "flyway_enabled": false,
+    "hibernate_ddl_auto": "validate",
+    "sql_init_mode": "never",
+    "post_restart_orders": 18,
+    "post_restart_users": 7,
+    "demo_login_me_logout": "passed"
+  }
+}

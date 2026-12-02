@@ -1,0 +1,689 @@
+{
+  "status": "verified",
+  "approved_scope": "Grouped 15-permission plan approved by user: triển khai đi bạn",
+  "started_at": "2026-11-19T01:34:32.717220+00:00",
+  "transport": "Existing backend REST APIs on loopback",
+  "schema_changes": false,
+  "backend_permit_all_unchanged": true,
+  "baseline": {
+    "permissions": [
+      {
+        "id": "0c995e5f-579c-4c13-8f56-0b05ac64264c",
+        "name": "Quyền quản lý tài khoản"
+      }
+    ],
+    "roles": [
+      {
+        "id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+        "name": "Chủ tiệm",
+        "permissions": [
+          {
+            "id": "0c995e5f-579c-4c13-8f56-0b05ac64264c",
+            "name": "Quyền quản lý tài khoản"
+          }
+        ]
+      }
+    ],
+    "target_user_id": "96e3cf2d-2934-40d4-8a25-a51e86eb54a4",
+    "target_role_ids": [
+      "d9b925dd-f6d4-423a-9103-d086173a2ba4"
+    ]
+  },
+  "created_permissions": [
+    {
+      "id": "1beb9591-d7b0-460e-a5b7-bcea7fff98a8",
+      "name": "READ_CUSTOMERS"
+    },
+    {
+      "id": "9859cdff-226a-43b5-b271-82d8a8cda466",
+      "name": "WRITE_CUSTOMERS"
+    },
+    {
+      "id": "c53c7c82-5c70-4a47-9396-957576b370aa",
+      "name": "READ_ORDERS"
+    },
+    {
+      "id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+      "name": "WRITE_ORDERS"
+    },
+    {
+      "id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+      "name": "READ_INVENTORY"
+    },
+    {
+      "id": "7ebd763e-215c-4357-ba07-0e71599d5b33",
+      "name": "WRITE_INVENTORY"
+    },
+    {
+      "id": "31608afe-a555-4bf3-8f3d-0f039b0787b6",
+      "name": "READ_SUPPLIERS"
+    },
+    {
+      "id": "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff",
+      "name": "WRITE_SUPPLIERS"
+    },
+    {
+      "id": "159c2caa-d507-4d3e-a770-f1f2014334af",
+      "name": "READ_INVOICES"
+    },
+    {
+      "id": "c86630f7-233f-428c-a8c6-943f8f581ec3",
+      "name": "WRITE_INVOICES"
+    },
+    {
+      "id": "4687789f-c2d1-4b48-9ae7-110844c8637e",
+      "name": "READ_EMPLOYEES"
+    },
+    {
+      "id": "79b127f7-ee74-41a9-b988-a3a76a66bd2b",
+      "name": "WRITE_EMPLOYEES"
+    },
+    {
+      "id": "3f5c1931-48b3-40b3-b01a-f43dff1da4e3",
+      "name": "READ_ACCESS_CONTROL"
+    },
+    {
+      "id": "76200275-ea91-4f51-9892-c26d55d9e98d",
+      "name": "WRITE_ACCESS_CONTROL"
+    },
+    {
+      "id": "2347568b-c5d8-4e8e-8474-00f8a3cdfa50",
+      "name": "READ_STATISTICS"
+    }
+  ],
+  "created_roles": [
+    {
+      "id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "name": "Lễ tân"
+    },
+    {
+      "id": "fa4e236b-7745-4466-b223-7b446be14872",
+      "name": "Thợ may"
+    },
+    {
+      "id": "1a5733bb-8ad0-4943-b9e7-303c8ea965ae",
+      "name": "Thợ lắp đặt"
+    }
+  ],
+  "added_role_permissions": [
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "159c2caa-d507-4d3e-a770-f1f2014334af"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "1beb9591-d7b0-460e-a5b7-bcea7fff98a8"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "2347568b-c5d8-4e8e-8474-00f8a3cdfa50"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "31608afe-a555-4bf3-8f3d-0f039b0787b6"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "3f5c1931-48b3-40b3-b01a-f43dff1da4e3"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "4687789f-c2d1-4b48-9ae7-110844c8637e"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "76200275-ea91-4f51-9892-c26d55d9e98d"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "79b127f7-ee74-41a9-b988-a3a76a66bd2b"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "7ebd763e-215c-4357-ba07-0e71599d5b33"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "9859cdff-226a-43b5-b271-82d8a8cda466"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "c53c7c82-5c70-4a47-9396-957576b370aa"
+    },
+    {
+      "role_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permission_id": "c86630f7-233f-428c-a8c6-943f8f581ec3"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "159c2caa-d507-4d3e-a770-f1f2014334af"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "1beb9591-d7b0-460e-a5b7-bcea7fff98a8"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "31608afe-a555-4bf3-8f3d-0f039b0787b6"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "4687789f-c2d1-4b48-9ae7-110844c8637e"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "7ebd763e-215c-4357-ba07-0e71599d5b33"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "9859cdff-226a-43b5-b271-82d8a8cda466"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "c53c7c82-5c70-4a47-9396-957576b370aa"
+    },
+    {
+      "role_id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+      "permission_id": "c86630f7-233f-428c-a8c6-943f8f581ec3"
+    },
+    {
+      "role_id": "fa4e236b-7745-4466-b223-7b446be14872",
+      "permission_id": "7ebd763e-215c-4357-ba07-0e71599d5b33"
+    },
+    {
+      "role_id": "fa4e236b-7745-4466-b223-7b446be14872",
+      "permission_id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479"
+    },
+    {
+      "role_id": "fa4e236b-7745-4466-b223-7b446be14872",
+      "permission_id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6"
+    },
+    {
+      "role_id": "fa4e236b-7745-4466-b223-7b446be14872",
+      "permission_id": "c53c7c82-5c70-4a47-9396-957576b370aa"
+    },
+    {
+      "role_id": "1a5733bb-8ad0-4943-b9e7-303c8ea965ae",
+      "permission_id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479"
+    },
+    {
+      "role_id": "1a5733bb-8ad0-4943-b9e7-303c8ea965ae",
+      "permission_id": "c53c7c82-5c70-4a47-9396-957576b370aa"
+    }
+  ],
+  "added_user_roles": [],
+  "operations": [
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_CUSTOMERS"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "1beb9591-d7b0-460e-a5b7-bcea7fff98a8",
+        "name": "READ_CUSTOMERS"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "WRITE_CUSTOMERS"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "9859cdff-226a-43b5-b271-82d8a8cda466",
+        "name": "WRITE_CUSTOMERS"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_ORDERS"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "c53c7c82-5c70-4a47-9396-957576b370aa",
+        "name": "READ_ORDERS"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "WRITE_ORDERS"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+        "name": "WRITE_ORDERS"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_INVENTORY"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+        "name": "READ_INVENTORY"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "WRITE_INVENTORY"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "7ebd763e-215c-4357-ba07-0e71599d5b33",
+        "name": "WRITE_INVENTORY"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_SUPPLIERS"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "31608afe-a555-4bf3-8f3d-0f039b0787b6",
+        "name": "READ_SUPPLIERS"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "WRITE_SUPPLIERS"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff",
+        "name": "WRITE_SUPPLIERS"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_INVOICES"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "159c2caa-d507-4d3e-a770-f1f2014334af",
+        "name": "READ_INVOICES"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "WRITE_INVOICES"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "c86630f7-233f-428c-a8c6-943f8f581ec3",
+        "name": "WRITE_INVOICES"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_EMPLOYEES"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "4687789f-c2d1-4b48-9ae7-110844c8637e",
+        "name": "READ_EMPLOYEES"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "WRITE_EMPLOYEES"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "79b127f7-ee74-41a9-b988-a3a76a66bd2b",
+        "name": "WRITE_EMPLOYEES"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_ACCESS_CONTROL"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "3f5c1931-48b3-40b3-b01a-f43dff1da4e3",
+        "name": "READ_ACCESS_CONTROL"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "WRITE_ACCESS_CONTROL"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "76200275-ea91-4f51-9892-c26d55d9e98d",
+        "name": "WRITE_ACCESS_CONTROL"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/permissions",
+      "request": {
+        "name": "READ_STATISTICS"
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "2347568b-c5d8-4e8e-8474-00f8a3cdfa50",
+        "name": "READ_STATISTICS"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/roles/d9b925dd-f6d4-423a-9103-d086173a2ba4/permissions",
+      "request": {
+        "permissionIds": [
+          "159c2caa-d507-4d3e-a770-f1f2014334af",
+          "1beb9591-d7b0-460e-a5b7-bcea7fff98a8",
+          "2347568b-c5d8-4e8e-8474-00f8a3cdfa50",
+          "31608afe-a555-4bf3-8f3d-0f039b0787b6",
+          "3f5c1931-48b3-40b3-b01a-f43dff1da4e3",
+          "4687789f-c2d1-4b48-9ae7-110844c8637e",
+          "76200275-ea91-4f51-9892-c26d55d9e98d",
+          "79b127f7-ee74-41a9-b988-a3a76a66bd2b",
+          "7ebd763e-215c-4357-ba07-0e71599d5b33",
+          "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+          "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+          "9859cdff-226a-43b5-b271-82d8a8cda466",
+          "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff",
+          "c53c7c82-5c70-4a47-9396-957576b370aa",
+          "c86630f7-233f-428c-a8c6-943f8f581ec3"
+        ]
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+        "name": "Chủ tiệm",
+        "permissions": [
+          {
+            "id": "2347568b-c5d8-4e8e-8474-00f8a3cdfa50",
+            "name": "READ_STATISTICS"
+          },
+          {
+            "id": "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff",
+            "name": "WRITE_SUPPLIERS"
+          },
+          {
+            "id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+            "name": "READ_INVENTORY"
+          },
+          {
+            "id": "1beb9591-d7b0-460e-a5b7-bcea7fff98a8",
+            "name": "READ_CUSTOMERS"
+          },
+          {
+            "id": "31608afe-a555-4bf3-8f3d-0f039b0787b6",
+            "name": "READ_SUPPLIERS"
+          },
+          {
+            "id": "4687789f-c2d1-4b48-9ae7-110844c8637e",
+            "name": "READ_EMPLOYEES"
+          },
+          {
+            "id": "79b127f7-ee74-41a9-b988-a3a76a66bd2b",
+            "name": "WRITE_EMPLOYEES"
+          },
+          {
+            "id": "159c2caa-d507-4d3e-a770-f1f2014334af",
+            "name": "READ_INVOICES"
+          },
+          {
+            "id": "7ebd763e-215c-4357-ba07-0e71599d5b33",
+            "name": "WRITE_INVENTORY"
+          },
+          {
+            "id": "9859cdff-226a-43b5-b271-82d8a8cda466",
+            "name": "WRITE_CUSTOMERS"
+          },
+          {
+            "id": "0c995e5f-579c-4c13-8f56-0b05ac64264c",
+            "name": "Quyền quản lý tài khoản"
+          },
+          {
+            "id": "3f5c1931-48b3-40b3-b01a-f43dff1da4e3",
+            "name": "READ_ACCESS_CONTROL"
+          },
+          {
+            "id": "c86630f7-233f-428c-a8c6-943f8f581ec3",
+            "name": "WRITE_INVOICES"
+          },
+          {
+            "id": "76200275-ea91-4f51-9892-c26d55d9e98d",
+            "name": "WRITE_ACCESS_CONTROL"
+          },
+          {
+            "id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+            "name": "WRITE_ORDERS"
+          },
+          {
+            "id": "c53c7c82-5c70-4a47-9396-957576b370aa",
+            "name": "READ_ORDERS"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/roles",
+      "request": {
+        "name": "Lễ tân",
+        "permissionIds": [
+          "159c2caa-d507-4d3e-a770-f1f2014334af",
+          "1beb9591-d7b0-460e-a5b7-bcea7fff98a8",
+          "31608afe-a555-4bf3-8f3d-0f039b0787b6",
+          "4687789f-c2d1-4b48-9ae7-110844c8637e",
+          "7ebd763e-215c-4357-ba07-0e71599d5b33",
+          "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+          "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+          "9859cdff-226a-43b5-b271-82d8a8cda466",
+          "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff",
+          "c53c7c82-5c70-4a47-9396-957576b370aa",
+          "c86630f7-233f-428c-a8c6-943f8f581ec3"
+        ]
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "befe8b3e-fc5b-47fe-9754-d6e56889ab03",
+        "name": "Lễ tân",
+        "permissions": [
+          {
+            "id": "159c2caa-d507-4d3e-a770-f1f2014334af",
+            "name": "READ_INVOICES"
+          },
+          {
+            "id": "7ebd763e-215c-4357-ba07-0e71599d5b33",
+            "name": "WRITE_INVENTORY"
+          },
+          {
+            "id": "9859cdff-226a-43b5-b271-82d8a8cda466",
+            "name": "WRITE_CUSTOMERS"
+          },
+          {
+            "id": "aa338686-e3fd-4f7c-9a26-73e9abc5f4ff",
+            "name": "WRITE_SUPPLIERS"
+          },
+          {
+            "id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+            "name": "READ_INVENTORY"
+          },
+          {
+            "id": "c86630f7-233f-428c-a8c6-943f8f581ec3",
+            "name": "WRITE_INVOICES"
+          },
+          {
+            "id": "1beb9591-d7b0-460e-a5b7-bcea7fff98a8",
+            "name": "READ_CUSTOMERS"
+          },
+          {
+            "id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+            "name": "WRITE_ORDERS"
+          },
+          {
+            "id": "31608afe-a555-4bf3-8f3d-0f039b0787b6",
+            "name": "READ_SUPPLIERS"
+          },
+          {
+            "id": "c53c7c82-5c70-4a47-9396-957576b370aa",
+            "name": "READ_ORDERS"
+          },
+          {
+            "id": "4687789f-c2d1-4b48-9ae7-110844c8637e",
+            "name": "READ_EMPLOYEES"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/roles",
+      "request": {
+        "name": "Thợ may",
+        "permissionIds": [
+          "7ebd763e-215c-4357-ba07-0e71599d5b33",
+          "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+          "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+          "c53c7c82-5c70-4a47-9396-957576b370aa"
+        ]
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "fa4e236b-7745-4466-b223-7b446be14872",
+        "name": "Thợ may",
+        "permissions": [
+          {
+            "id": "7ebd763e-215c-4357-ba07-0e71599d5b33",
+            "name": "WRITE_INVENTORY"
+          },
+          {
+            "id": "8d3dbd08-701c-4d40-9fe3-c1b34aa84ad6",
+            "name": "READ_INVENTORY"
+          },
+          {
+            "id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+            "name": "WRITE_ORDERS"
+          },
+          {
+            "id": "c53c7c82-5c70-4a47-9396-957576b370aa",
+            "name": "READ_ORDERS"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/roles",
+      "request": {
+        "name": "Thợ lắp đặt",
+        "permissionIds": [
+          "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+          "c53c7c82-5c70-4a47-9396-957576b370aa"
+        ]
+      },
+      "status": "succeeded",
+      "response": {
+        "id": "1a5733bb-8ad0-4943-b9e7-303c8ea965ae",
+        "name": "Thợ lắp đặt",
+        "permissions": [
+          {
+            "id": "89ab9f89-82d5-4fee-a72c-e33b6bbf4479",
+            "name": "WRITE_ORDERS"
+          },
+          {
+            "id": "c53c7c82-5c70-4a47-9396-957576b370aa",
+            "name": "READ_ORDERS"
+          }
+        ]
+      }
+    }
+  ],
+  "completed_at": "2026-11-19T01:34:49.197578+00:00",
+  "actual_additions": {
+    "permissions": 15,
+    "roles": 3,
+    "role_permission_links": 32,
+    "user_role_links": 0
+  },
+  "verification": {
+    "permission_total": 16,
+    "role_permission_counts": {
+      "Chủ tiệm": 16,
+      "Thợ lắp đặt": 2,
+      "Lễ tân": 11,
+      "Thợ may": 4
+    },
+    "target_owner_link_preserved": true,
+    "target_profile_unchanged": true,
+    "legacy_permission_and_link_preserved": true
+  },
+  "validation": {
+    "frontend_policy_tests": {
+      "command": "CI=true npm test -- --watch=false --include=src/app/features/auth/access-policy.spec.ts",
+      "exit_code": 0,
+      "tests_passed": 4
+    },
+    "frontend_production_build": {
+      "command": "CI=true npm run build -- --output-path=/tmp/cbms-web-rbac-production",
+      "exit_code": 0,
+      "initial_bundle_kb": 307.43
+    },
+    "backend_startup": {
+      "port": 8080,
+      "bind_address": "127.0.0.1",
+      "flyway_enabled": false,
+      "hibernate_ddl_auto": "validate",
+      "sql_init_mode": "never"
+    },
+    "backend_source_changes": false,
+    "backend_test_suite_rerun": false,
+    "backend_test_suite_rerun_reason": "Only existing REST API data operations and frontend alias changed; no backend code change."
+  }
+}

@@ -16,6 +16,7 @@ export type StaffKind = 'owner' | 'receptionist' | 'sewer' | 'installer';
 const roles: Record<string, StaffKind> = {
   OWNER: 'owner',
   SHOP_OWNER: 'owner',
+  CHU_TIEM: 'owner',
   CHU_CUA_HANG: 'owner',
   RECEPTIONIST: 'receptionist',
   LE_TAN: 'receptionist',

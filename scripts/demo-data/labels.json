@@ -1,0 +1,144 @@
+{
+  "employees": [
+    {
+      "name": "DEMO Trần Thị Mai",
+      "role": "Lễ tân"
+    },
+    {
+      "name": "DEMO Lê Thu Hà",
+      "role": "Lễ tân"
+    },
+    {
+      "name": "DEMO Nguyễn Thị Lan",
+      "role": "Thợ may"
+    },
+    {
+      "name": "DEMO Phạm Văn Hùng",
+      "role": "Thợ may"
+    },
+    {
+      "name": "DEMO Đỗ Minh Tuấn",
+      "role": "Thợ lắp đặt"
+    },
+    {
+      "name": "DEMO Hoàng Quốc Bảo",
+      "role": "Thợ lắp đặt"
+    }
+  ],
+  "customers": [
+    {
+      "name": "DEMO Nguyễn Văn Bình",
+      "address": "DEMO 12 Đường 30 Tháng 4, Phường An Phú, Quận Ninh Kiều, Cần Thơ",
+      "gender": "MALE"
+    },
+    {
+      "name": "DEMO Lê Thị Cúc",
+      "address": "DEMO 45 Đường Trần Hưng Đạo, Phường An Nghiệp, Quận Ninh Kiều, Cần Thơ",
+      "gender": "FEMALE"
+    },
+    {
+      "name": "DEMO Trần Văn Dũng",
+      "address": "DEMO 78 Đường Cách Mạng Tháng 8, Phường Cái Khế, Quận Ninh Kiều, Cần Thơ",
+      "gender": "MALE"
+    },
+    {
+      "name": "DEMO Phạm Thị Dung",
+      "address": "DEMO 101 Đường Nguyễn Văn Cừ, Phường An Khánh, Quận Ninh Kiều, Cần Thơ",
+      "gender": "FEMALE"
+    },
+    {
+      "name": "DEMO Hoàng Văn Em",
+      "address": "DEMO 234 Đường Lê Hồng Phong, Phường Trà An, Quận Bình Thủy, Cần Thơ",
+      "gender": "MALE"
+    },
+    {
+      "name": "DEMO Vũ Thị Gấm",
+      "address": "DEMO 56 Đường 3 Tháng 2, Phường Xuân Khánh, Quận Ninh Kiều, Cần Thơ",
+      "gender": "FEMALE"
+    },
+    {
+      "name": "DEMO Đặng Văn Hải",
+      "address": "DEMO 89 Đường Võ Văn Kiệt, Phường An Thới, Quận Bình Thủy, Cần Thơ",
+      "gender": "MALE"
+    },
+    {
+      "name": "DEMO Bùi Thị Hạnh",
+      "address": "DEMO 67 Đường Quang Trung, Phường Hưng Phú, Quận Cái Răng, Cần Thơ",
+      "gender": "FEMALE"
+    },
+    {
+      "name": "DEMO Ngô Văn Khang",
+      "address": "DEMO 90 Đường Trần Việt Châu, Phường An Hòa, Quận Ninh Kiều, Cần Thơ",
+      "gender": "MALE"
+    },
+    {
+      "name": "DEMO Dương Thị Liễu",
+      "address": "DEMO 31 Đường Phạm Hùng, Phường Lê Bình, Quận Cái Răng, Cần Thơ",
+      "gender": "FEMALE"
+    }
+  ],
+  "suppliers": [
+    {
+      "name": "DEMO Công ty Dệt May Miền Tây",
+      "contact": "Văn phòng đại diện Cần Thơ, gặp anh Hùng điều phối kho hàng"
+    },
+    {
+      "name": "DEMO Xưởng Phụ Kiện Rèm Á Châu",
+      "contact": "Chi nhánh phân phối sỉ phụ kiện, gặp chị Lan phụ trách bán buôn"
+    },
+    {
+      "name": "DEMO Tổng Kho Ray Nhôm Sài Gòn",
+      "contact": "Bộ phận chăm sóc đại lý rèm màn, liên hệ trực tiếp quầy vật tư"
+    }
+  ],
+  "materials": [
+    {
+      "name": "DEMO Vải gấm dệt hoa nổi",
+      "unit": "m",
+      "price": 180000,
+      "description": "Vải gấm cản sáng 85% dệt hoa văn chìm sang trọng"
+    },
+    {
+      "name": "DEMO Vải voan xước trắng mờ",
+      "unit": "m",
+      "price": 95000,
+      "description": "Vải voan mềm trang trí lớp trong lấy sáng dịu"
+    },
+    {
+      "name": "DEMO Vải bố trơn chống nắng",
+      "unit": "m",
+      "price": 220000,
+      "description": "Vải bố cao cấp chống nắng 100% cách nhiệt phòng khách"
+    },
+    {
+      "name": "DEMO Vải nhung tuyết mịn",
+      "unit": "m",
+      "price": 260000,
+      "description": "Vải nhung tuyết màu trầm tạo không gian ấm cúng"
+    },
+    {
+      "name": "DEMO Thanh ray trượt nhôm định hình",
+      "unit": "m",
+      "price": 120000,
+      "description": "Thanh ray nhôm sơn tĩnh điện bánh xe bi trượt êm"
+    },
+    {
+      "name": "DEMO Thanh ray rèm tự động thông minh",
+      "unit": "m",
+      "price": 450000,
+      "description": "Thanh ray hợp kim nhôm chịu lực chuyên dụng cho motor"
+    },
+    {
+      "name": "DEMO Bộ núm tay vén rèm hợp kim đồng",
+      "unit": "bộ",
+      "price": 85000,
+      "description": "Bộ cặp hai núm vén đúc hợp kim hoa văn cổ điển kèm vít"
+    },
+    {
+      "name": "DEMO Bộ dây cột vén rèm quả chuông",
+      "unit": "bộ",
+      "price": 65000,
+      "description": "Bộ cặp hai dây thừng dệt tua rua quả chuông trang trí"
+    }
+  ]
+}

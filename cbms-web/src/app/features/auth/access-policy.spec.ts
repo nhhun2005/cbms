@@ -12,6 +12,13 @@ describe('staff navigation policy', () => {
     expect(canAccess(['unknown'], 'employees')).toBe(false);
     expect(canAccess([], 'orders')).toBe(false);
   });
+  it('recognizes the existing Chủ tiệm role and opens the owner workspace', () => {
+    expect(staffKinds(['Chủ tiệm'])).toEqual(['owner']);
+    expect(canAccess(['Chủ tiệm'], 'dashboard')).toBe(true);
+    expect(canAccess(['Chủ tiệm'], 'employees')).toBe(true);
+    expect(canAccess(['Chủ tiệm'], 'access-control')).toBe(true);
+    expect(landingPage(['Chủ tiệm'])).toBe('/manage/dashboard');
+  });
   it('limits employee modules and chooses role-specific landing routes', () => {
     expect(canAccess(['SEWER'], 'inventory')).toBe(true);
     expect(canAccess(['INSTALLER'], 'inventory')).toBe(false);

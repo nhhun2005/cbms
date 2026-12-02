@@ -12,6 +12,8 @@ import cbms_backend.invoice.dto.InvoiceResponse;
 import cbms_backend.invoice.dto.UpdateInvoiceRequest;
 import cbms_backend.invoice.entity.Invoice;
 import cbms_backend.invoice.repository.InvoiceRepository;
+import cbms_backend.invoice.request.InvoiceRequest;
+import cbms_backend.invoice.request.InvoiceRequestRepository;
 import cbms_backend.material.entity.Material;
 import cbms_backend.material.entity.StockMovement;
 import cbms_backend.material.entity.StockMovementType;
@@ -42,6 +44,9 @@ class InvoiceServiceImplementTest {
     private InvoiceRepository invoiceRepository;
 
     @Mock
+    private InvoiceRequestRepository invoiceRequestRepository;
+
+    @Mock
     private OrderRepository orderRepository;
 
     @Mock
@@ -70,7 +75,7 @@ class InvoiceServiceImplementTest {
         order = new Order();
         order.setId(UUID.randomUUID());
         order.setCustomer(customer);
-        order.setStatus(OrderStatus.SEWN);
+        order.setStatus(OrderStatus.COMPLETED);
 
         materialA = new Material();
         materialA.setId(UUID.randomUUID());
@@ -100,8 +105,9 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("createInvoice should calculate subtotal from OUT movements and apply global tax rate and discount")
     void createInvoice_shouldSucceed() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
+        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1, sm2));
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -133,8 +139,9 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("createInvoice should default discount to 0 when discount is null")
     void createInvoice_shouldDefaultDiscountToZero() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
+        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1));
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -151,7 +158,7 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("createInvoice should throw OrderNotExistsException when order not found")
     void createInvoice_shouldThrow_whenOrderNotFound() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.empty());
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.empty());
 
         CreateInvoiceRequest request = new CreateInvoiceRequest(order.getId(), 0.0);
         assertThrows(OrderNotExistsException.class, () -> invoiceService.createInvoice(request));
@@ -161,7 +168,7 @@ class InvoiceServiceImplementTest {
     @DisplayName("createInvoice should throw IllegalArgumentException when order is canceled")
     void createInvoice_shouldThrow_whenOrderCanceled() {
         order.setStatus(OrderStatus.CANCELED);
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
 
         CreateInvoiceRequest request = new CreateInvoiceRequest(order.getId(), 0.0);
         assertThrows(IllegalArgumentException.class, () -> invoiceService.createInvoice(request));
@@ -170,7 +177,7 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("createInvoice should throw InvoiceAlreadyExistsException when order already has invoice")
     void createInvoice_shouldThrow_whenInvoiceAlreadyExists() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(true);
 
         CreateInvoiceRequest request = new CreateInvoiceRequest(order.getId(), 0.0);
@@ -180,8 +187,9 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("createInvoice should throw IllegalArgumentException when discount is negative or exceeds 100")
     void createInvoice_shouldThrow_whenDiscountInvalid() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
+        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1));
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -196,8 +204,9 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("createCustomPriceInvoice should calculate discount properly such that subtotal, taxRate, and discount yield the custom price")
     void createCustomPriceInvoice_shouldSucceed() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
+        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1, sm2)); // subtotal = 900,000, gross = 990,000
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -225,8 +234,9 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("createCustomPriceInvoice should throw IllegalArgumentException when custom price exceeds gross total or is negative")
     void createCustomPriceInvoice_shouldThrow_whenCustomPriceInvalid() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
+        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1)); // subtotal = 500,000, gross = 550,000
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -454,4 +464,62 @@ class InvoiceServiceImplementTest {
         UpdateInvoiceRequest request = new UpdateInvoiceRequest(10.0, null);
         assertThrows(IllegalArgumentException.class, () -> invoiceService.updateInvoice(invoiceId, request));
     }
+    @Test
+    void issuance_shouldRejectEveryNonCompletedState_forBothPricingModes() {
+        for (OrderStatus status : OrderStatus.values()) {
+            if (status == OrderStatus.COMPLETED) continue;
+            order.setStatus(status);
+            when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+            assertThrows(IllegalArgumentException.class,
+                    () -> invoiceService.createInvoice(new CreateInvoiceRequest(order.getId(), 0.0)), status.name());
+            assertThrows(IllegalArgumentException.class,
+                    () -> invoiceService.createCustomPriceInvoice(new CreateCustomPriceInvoiceRequest(order.getId(), 0.0)), status.name());
+        }
+        verify(invoiceRepository, never()).save(any());
+        verifyNoInteractions(invoiceRequestRepository, stockMovementRepository);
+    }
+
+    @Test
+    void issuance_shouldRequireCustomerRequest_forBothPricingModes() {
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.empty());
+        IllegalArgumentException standard = assertThrows(IllegalArgumentException.class,
+                () -> invoiceService.createInvoice(new CreateInvoiceRequest(order.getId(), 0.0)));
+        IllegalArgumentException custom = assertThrows(IllegalArgumentException.class,
+                () -> invoiceService.createCustomPriceInvoice(new CreateCustomPriceInvoiceRequest(order.getId(), 0.0)));
+        assertTrue(standard.getMessage().contains("customer invoice request"));
+        assertTrue(custom.getMessage().contains("customer invoice request"));
+        verify(invoiceRepository, never()).save(any());
+        verifyNoInteractions(stockMovementRepository);
+    }
+
+    @Test
+    void createCustomPriceInvoice_shouldRejectDuplicateInvoice() {
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+        when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(true);
+        assertThrows(InvoiceAlreadyExistsException.class,
+                () -> invoiceService.createCustomPriceInvoice(new CreateCustomPriceInvoiceRequest(order.getId(), 0.0)));
+        verifyNoInteractions(invoiceRequestRepository, stockMovementRepository);
+        verify(invoiceRepository, never()).save(any());
+    }
+
+    @Test
+    void updateInvoice_shouldRejectNonCompletedOrder_forBothUpdateEndpoints() {
+        Invoice existing = new Invoice();
+        existing.setId(UUID.randomUUID());
+        existing.setOrder(order);
+        when(invoiceRepository.findById(existing.getId())).thenReturn(Optional.of(existing));
+        when(invoiceRepository.findByOrderId(order.getId())).thenReturn(Optional.of(existing));
+        for (OrderStatus status : OrderStatus.values()) {
+            if (status == OrderStatus.COMPLETED) continue;
+            order.setStatus(status);
+            assertThrows(IllegalArgumentException.class,
+                    () -> invoiceService.updateInvoice(existing.getId(), new UpdateInvoiceRequest(0.0, null)), status.name());
+            assertThrows(IllegalArgumentException.class,
+                    () -> invoiceService.updateInvoiceByOrderId(order.getId(), new UpdateInvoiceRequest(0.0, null)), status.name());
+        }
+        verify(invoiceRepository, never()).save(any());
+        verifyNoInteractions(stockMovementRepository);
+    }
+
 }

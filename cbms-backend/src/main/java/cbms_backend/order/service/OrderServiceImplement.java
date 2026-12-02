@@ -8,6 +8,10 @@ import cbms_backend.customer.repository.CustomerAddressRepository;
 import cbms_backend.customer.repository.CustomerInformationRepository;
 import cbms_backend.invoice.repository.InvoiceRepository;
 import cbms_backend.material.repository.StockMovementRepository;
+import cbms_backend.material.repository.MaterialRepository;
+import cbms_backend.material.entity.Material;
+import cbms_backend.material.entity.StockMovement;
+import cbms_backend.material.entity.StockMovementType;
 import cbms_backend.order.dto.create_order.CreateOrderRequest;
 import cbms_backend.order.dto.create_order.CurtainItemRequest;
 import cbms_backend.order.dto.get_order.OrderResponse;
@@ -40,6 +44,7 @@ public class OrderServiceImplement implements OrderService {
     private final UserRepository userRepository;
     private final StockMovementRepository stockMovementRepository;
     private final InvoiceRepository invoiceRepository;
+    private final MaterialRepository materialRepository;
 
     @Override
     @Transactional
@@ -117,16 +122,55 @@ public class OrderServiceImplement implements OrderService {
     @Override
     @Transactional
     public ApiResponse<OrderResponse> updateOrderStatus(UUID id, UpdateOrderStatusRequest request) {
-        Order order = orderRepository.findById(id)
+        Order order = orderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
-
-        if (order.getStatus() == OrderStatus.COMPLETED) {
-            throw new IllegalArgumentException("Cannot update status of a completed order");
+        OrderStatus current = order.getStatus();
+        OrderStatus next = request.status();
+        if (next == null) {
+            throw new IllegalArgumentException("Order status must not be null");
         }
-
-        order.setStatus(request.status());
+        // Repeated cancellation is safe and must never refund inventory twice.
+        if (current == OrderStatus.CANCELED && next == OrderStatus.CANCELED) {
+            return ApiResponse.success(OrderResponse.fromEntity(order), "Order already canceled");
+        }
+        boolean allowed = switch (current) {
+            case ORDERED -> next == OrderStatus.SEWING || next == OrderStatus.CANCELED;
+            case SEWING -> next == OrderStatus.SEWN;
+            case SEWN -> next == OrderStatus.INSTALLING;
+            case INSTALLING -> next == OrderStatus.COMPLETED;
+            case COMPLETED, CANCELED -> false;
+        };
+        if (!allowed) {
+            throw new IllegalArgumentException("Invalid order status transition: " + current + " -> " + next);
+        }
+        if (next == OrderStatus.CANCELED) {
+            restoreCanceledOrderStock(order);
+        }
+        order.setStatus(next);
         Order saved = orderRepository.save(order);
         return ApiResponse.success(OrderResponse.fromEntity(saved), "Order status updated successfully");
+    }
+
+    private void restoreCanceledOrderStock(Order order) {
+        // Keep the original OUT history and append compensating IN movements.
+        // Lock materials in a stable order to avoid deadlocks across cancellations.
+        var totals = new java.util.TreeMap<UUID, Double>();
+        for (StockMovement movement : stockMovementRepository.findByOrderIdAndType(
+                order.getId(), StockMovementType.OUT)) {
+            totals.merge(movement.getMaterial().getId(), movement.getQuantity(), Double::sum);
+        }
+        for (var entry : totals.entrySet()) {
+            Material material = materialRepository.findByIdForUpdate(entry.getKey())
+                    .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
+            material.setQuantity(material.getQuantity() + entry.getValue());
+            materialRepository.save(material);
+            StockMovement returned = new StockMovement();
+            returned.setMaterial(material);
+            returned.setOrder(order);
+            returned.setType(StockMovementType.IN);
+            returned.setQuantity(entry.getValue());
+            stockMovementRepository.save(returned);
+        }
     }
 
     @Override
@@ -135,8 +179,8 @@ public class OrderServiceImplement implements OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
 
-        if (order.getStatus() == OrderStatus.COMPLETED) {
-            throw new IllegalArgumentException("Cannot update address of a completed order");
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELED) {
+            throw new IllegalArgumentException("Cannot update address of a completed or canceled order");
         }
 
         CustomerAddress address = customerAddressRepository.findById(request.customerAddressId())

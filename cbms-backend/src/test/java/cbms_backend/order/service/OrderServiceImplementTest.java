@@ -303,7 +303,7 @@ class OrderServiceImplementTest {
         order.setCustomer(customer);
         order.setCustomerAddress(address);
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
 
         ApiResponse<OrderResponse> response = orderService.updateOrderStatus(orderId, new UpdateOrderStatusRequest(OrderStatus.SEWING));
@@ -320,7 +320,7 @@ class OrderServiceImplementTest {
         order.setId(orderId);
         order.setStatus(OrderStatus.COMPLETED);
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
 
         UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CANCELED);
         assertThrows(IllegalArgumentException.class, () -> orderService.updateOrderStatus(orderId, request));

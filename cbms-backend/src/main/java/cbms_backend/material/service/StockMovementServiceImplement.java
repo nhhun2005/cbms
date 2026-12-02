@@ -13,6 +13,7 @@ import cbms_backend.material.repository.MaterialRepository;
 import cbms_backend.material.repository.StockMovementRepository;
 import cbms_backend.material.repository.SupplierRepository;
 import cbms_backend.order.entity.Order;
+import cbms_backend.order.entity.OrderStatus;
 import cbms_backend.order.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,7 +36,7 @@ public class StockMovementServiceImplement implements StockMovementService {
     @Override
     @Transactional
     public ApiResponse<StockMovementResponse> recordStockIn(CreateStockInRequest request) {
-        Material material = materialRepository.findById(request.materialId())
+        Material material = materialRepository.findByIdForUpdate(request.materialId())
                 .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
 
         Supplier supplier = null;
@@ -64,11 +65,15 @@ public class StockMovementServiceImplement implements StockMovementService {
     @Override
     @Transactional
     public ApiResponse<StockMovementResponse> recordStockOut(CreateStockOutRequest request) {
-        Material material = materialRepository.findById(request.materialId())
-                .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
-
-        Order order = orderRepository.findById(request.orderId())
+        // Take the order lock before the material lock, as cancellation does.
+        Order order = orderRepository.findByIdForUpdate(request.orderId())
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELED) {
+            throw new IllegalArgumentException("Cannot issue materials to a completed or canceled order");
+        }
+
+        Material material = materialRepository.findByIdForUpdate(request.materialId())
+                .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
 
         double currentQuantity = material.getQuantity() != null ? material.getQuantity() : 0.0;
         if (currentQuantity < request.quantity()) {
@@ -164,35 +169,37 @@ public class StockMovementServiceImplement implements StockMovementService {
     @Override
     @Transactional
     public ApiResponse<Void> deleteStockMovement(UUID id) {
-        StockMovement movement = stockMovementRepository.findById(id)
+        StockMovement snapshot = stockMovementRepository.findById(id)
                 .orElseThrow(() -> new StockMovementNotExistsException("Stock movement does not exist"));
 
-        if (movement.getType() == StockMovementType.OUT) {
-            Material material = movement.getMaterial();
-            if (material != null) {
-                double currentQuantity = material.getQuantity() != null ? material.getQuantity() : 0.0;
-                double movementQuantity = movement.getQuantity() != null ? movement.getQuantity() : 0.0;
-                material.setQuantity(currentQuantity + movementQuantity);
-                materialRepository.save(material);
+        if (snapshot.getOrder() != null) {
+            Order order = orderRepository.findByIdForUpdate(snapshot.getOrder().getId())
+                    .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
+            if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELED) {
+                throw new CannotDeleteStockMovementException(
+                        "Cannot delete stock movements of a completed or canceled order");
             }
         }
 
-        if (movement.getType() == StockMovementType.IN) {
-            Material material = movement.getMaterial();
-            if (material != null) {
-                double currentQuantity = material.getQuantity() != null ? material.getQuantity() : 0.0;
-                double movementQuantity = movement.getQuantity() != null ? movement.getQuantity() : 0.0;
+        // Re-read under a lock: another deletion may have finished while we waited.
+        StockMovement movement = stockMovementRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new StockMovementNotExistsException("Stock movement does not exist"));
+        Material material = materialRepository.findByIdForUpdate(movement.getMaterial().getId())
+                .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
+        double currentQuantity = material.getQuantity() != null ? material.getQuantity() : 0.0;
+        double movementQuantity = movement.getQuantity() != null ? movement.getQuantity() : 0.0;
 
-                if (currentQuantity < movementQuantity) {
-                    throw new CannotDeleteStockMovementException(
-                            "Cannot delete stock-in movement because material quantity (" + currentQuantity +
-                            ") is less than movement quantity (" + movementQuantity + ")"
-                    );
-                }
-
-                material.setQuantity(currentQuantity - movementQuantity);
-                materialRepository.save(material);
+        if (movement.getType() == StockMovementType.OUT) {
+            material.setQuantity(currentQuantity + movementQuantity);
+            materialRepository.save(material);
+        } else if (movement.getType() == StockMovementType.IN) {
+            if (currentQuantity < movementQuantity) {
+                throw new CannotDeleteStockMovementException(
+                        "Cannot delete stock-in movement because material quantity (" + currentQuantity +
+                        ") is less than movement quantity (" + movementQuantity + ")");
             }
+            material.setQuantity(currentQuantity - movementQuantity);
+            materialRepository.save(material);
         }
 
         stockMovementRepository.delete(movement);

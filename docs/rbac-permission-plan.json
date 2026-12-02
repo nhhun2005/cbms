@@ -1,0 +1,394 @@
+{
+  "status": "applied_verified",
+  "source": "docs/SRS_updated.docx",
+  "schema_changes": false,
+  "keep_backend_permit_all": true,
+  "existing_permission_to_preserve": {
+    "id": "0c995e5f-579c-4c13-8f56-0b05ac64264c",
+    "name": "Quyền quản lý tài khoản",
+    "role": "Chủ tiệm"
+  },
+  "target_user": {
+    "id": "96e3cf2d-2934-40d4-8a25-a51e86eb54a4",
+    "phone": "0354023611",
+    "expected_status": "WORKING",
+    "role": "Chủ tiệm",
+    "role_already_assigned": true
+  },
+  "permissions": [
+    {
+      "name": "READ_CUSTOMERS",
+      "group": "CUSTOMERS",
+      "action": "READ",
+      "description_vi": "Đọc khách hàng và địa chỉ",
+      "srs_requirements": [
+        "FR-CUS-01",
+        "FR-CUS-02",
+        "FR-CUS-03"
+      ]
+    },
+    {
+      "name": "WRITE_CUSTOMERS",
+      "group": "CUSTOMERS",
+      "action": "WRITE",
+      "description_vi": "Ghi khách hàng và địa chỉ",
+      "srs_requirements": [
+        "FR-CUS-01",
+        "FR-CUS-02",
+        "FR-CUS-03"
+      ]
+    },
+    {
+      "name": "READ_ORDERS",
+      "group": "ORDERS",
+      "action": "READ",
+      "description_vi": "Đọc đơn hàng, hạng mục rèm và phân công",
+      "srs_requirements": [
+        "FR-ORD-01",
+        "FR-ORD-02",
+        "FR-ORD-03",
+        "FR-ORD-04",
+        "FR-ORD-05",
+        "FR-CUR-02",
+        "FR-ASG-01",
+        "FR-ASG-02"
+      ]
+    },
+    {
+      "name": "WRITE_ORDERS",
+      "group": "ORDERS",
+      "action": "WRITE",
+      "description_vi": "Ghi đơn hàng, hạng mục rèm và phân công",
+      "srs_requirements": [
+        "FR-ORD-01",
+        "FR-ORD-02",
+        "FR-ORD-03",
+        "FR-ORD-04",
+        "FR-ORD-05",
+        "FR-CUR-02",
+        "FR-ASG-01",
+        "FR-ASG-02"
+      ]
+    },
+    {
+      "name": "READ_INVENTORY",
+      "group": "INVENTORY",
+      "action": "READ",
+      "description_vi": "Đọc vật tư, nhập/xuất kho và lịch sử",
+      "srs_requirements": [
+        "FR-MAT-01",
+        "FR-MAT-02",
+        "FR-STK-01",
+        "FR-STK-02",
+        "FR-STK-03",
+        "FR-STK-04"
+      ]
+    },
+    {
+      "name": "WRITE_INVENTORY",
+      "group": "INVENTORY",
+      "action": "WRITE",
+      "description_vi": "Ghi vật tư, nhập/xuất kho và lịch sử",
+      "srs_requirements": [
+        "FR-MAT-01",
+        "FR-MAT-02",
+        "FR-STK-01",
+        "FR-STK-02",
+        "FR-STK-03",
+        "FR-STK-04"
+      ]
+    },
+    {
+      "name": "READ_SUPPLIERS",
+      "group": "SUPPLIERS",
+      "action": "READ",
+      "description_vi": "Đọc nhà cung cấp",
+      "srs_requirements": [
+        "FR-SUP-01"
+      ]
+    },
+    {
+      "name": "WRITE_SUPPLIERS",
+      "group": "SUPPLIERS",
+      "action": "WRITE",
+      "description_vi": "Ghi nhà cung cấp",
+      "srs_requirements": [
+        "FR-SUP-01"
+      ]
+    },
+    {
+      "name": "READ_INVOICES",
+      "group": "INVOICES",
+      "action": "READ",
+      "description_vi": "Đọc hóa đơn và yêu cầu xuất hóa đơn",
+      "srs_requirements": [
+        "FR-CUS-06",
+        "FR-BIL-02",
+        "FR-BIL-05"
+      ]
+    },
+    {
+      "name": "WRITE_INVOICES",
+      "group": "INVOICES",
+      "action": "WRITE",
+      "description_vi": "Ghi hóa đơn và yêu cầu xuất hóa đơn",
+      "srs_requirements": [
+        "FR-CUS-06",
+        "FR-BIL-02",
+        "FR-BIL-05"
+      ]
+    },
+    {
+      "name": "READ_EMPLOYEES",
+      "group": "EMPLOYEES",
+      "action": "READ",
+      "description_vi": "Đọc nhân viên, tài khoản nội bộ và lời mời",
+      "srs_requirements": [
+        "FR-USR-01",
+        "FR-USR-02",
+        "FR-INV-01"
+      ]
+    },
+    {
+      "name": "WRITE_EMPLOYEES",
+      "group": "EMPLOYEES",
+      "action": "WRITE",
+      "description_vi": "Ghi nhân viên, tài khoản nội bộ và lời mời",
+      "srs_requirements": [
+        "FR-USR-01",
+        "FR-USR-02",
+        "FR-INV-01"
+      ]
+    },
+    {
+      "name": "READ_ACCESS_CONTROL",
+      "group": "ACCESS_CONTROL",
+      "action": "READ",
+      "description_vi": "Đọc vai trò, permission và gán quyền/vai trò",
+      "srs_requirements": [
+        "FR-RBAC-01",
+        "FR-RBAC-02",
+        "FR-RBAC-03"
+      ]
+    },
+    {
+      "name": "WRITE_ACCESS_CONTROL",
+      "group": "ACCESS_CONTROL",
+      "action": "WRITE",
+      "description_vi": "Ghi vai trò, permission và gán quyền/vai trò",
+      "srs_requirements": [
+        "FR-RBAC-01",
+        "FR-RBAC-02",
+        "FR-RBAC-03"
+      ]
+    },
+    {
+      "name": "READ_STATISTICS",
+      "group": "STATISTICS",
+      "action": "READ",
+      "description_vi": "Đọc thống kê đơn hàng và doanh thu",
+      "srs_requirements": [
+        "FR-STAT-01",
+        "FR-STAT-02"
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "name": "Chủ tiệm",
+      "existing_id": "d9b925dd-f6d4-423a-9103-d086173a2ba4",
+      "permissions": [
+        "READ_CUSTOMERS",
+        "WRITE_CUSTOMERS",
+        "READ_ORDERS",
+        "WRITE_ORDERS",
+        "READ_INVENTORY",
+        "WRITE_INVENTORY",
+        "READ_SUPPLIERS",
+        "WRITE_SUPPLIERS",
+        "READ_INVOICES",
+        "WRITE_INVOICES",
+        "READ_EMPLOYEES",
+        "WRITE_EMPLOYEES",
+        "READ_ACCESS_CONTROL",
+        "WRITE_ACCESS_CONTROL",
+        "READ_STATISTICS"
+      ]
+    },
+    {
+      "name": "Lễ tân",
+      "existing_id": null,
+      "permissions": [
+        "READ_CUSTOMERS",
+        "WRITE_CUSTOMERS",
+        "READ_ORDERS",
+        "WRITE_ORDERS",
+        "READ_INVENTORY",
+        "WRITE_INVENTORY",
+        "READ_SUPPLIERS",
+        "WRITE_SUPPLIERS",
+        "READ_INVOICES",
+        "WRITE_INVOICES",
+        "READ_EMPLOYEES"
+      ]
+    },
+    {
+      "name": "Thợ may",
+      "existing_id": null,
+      "permissions": [
+        "READ_ORDERS",
+        "WRITE_ORDERS",
+        "READ_INVENTORY",
+        "WRITE_INVENTORY"
+      ]
+    },
+    {
+      "name": "Thợ lắp đặt",
+      "existing_id": null,
+      "permissions": [
+        "READ_ORDERS",
+        "WRITE_ORDERS"
+      ]
+    }
+  ],
+  "expected_additions": {
+    "permissions": 15,
+    "roles": 3,
+    "role_permission_links": 32,
+    "user_role_links": 0
+  },
+  "dependent_code_change": [
+    "Add CHU_TIEM alias for the existing Chủ tiệm role in frontend access-policy.ts, with a regression test; do not implement backend authorization in this step."
+  ],
+  "notes": [
+    "This grouped 15-permission plan replaces the earlier 37-permission proposal.",
+    "READ and WRITE are independent grants; WRITE does not automatically imply READ.",
+    "STATISTICS has only READ because SRS specifies reporting, with no statistics-writing business operation.",
+    "No schema/migration or backend permitAll change. Preserve pre-existing permission and user-role link.",
+    "Approved worker inventory scope for future enforcement: stock-out only to a SEWER-assigned order; no stock-in, stock correction, material or supplier management."
+  ],
+  "permission_model": "READ_X / WRITE_X by functional group; scope and business rules are separate",
+  "groups": [
+    {
+      "name": "CUSTOMERS",
+      "label_vi": "Khách hàng và địa chỉ",
+      "srs_requirements": [
+        "FR-CUS-01",
+        "FR-CUS-02",
+        "FR-CUS-03"
+      ]
+    },
+    {
+      "name": "ORDERS",
+      "label_vi": "Đơn hàng, hạng mục rèm và phân công",
+      "srs_requirements": [
+        "FR-ORD-01",
+        "FR-ORD-02",
+        "FR-ORD-03",
+        "FR-ORD-04",
+        "FR-ORD-05",
+        "FR-CUR-02",
+        "FR-ASG-01",
+        "FR-ASG-02"
+      ]
+    },
+    {
+      "name": "INVENTORY",
+      "label_vi": "Vật tư, nhập/xuất kho và lịch sử",
+      "srs_requirements": [
+        "FR-MAT-01",
+        "FR-MAT-02",
+        "FR-STK-01",
+        "FR-STK-02",
+        "FR-STK-03",
+        "FR-STK-04"
+      ]
+    },
+    {
+      "name": "SUPPLIERS",
+      "label_vi": "Nhà cung cấp",
+      "srs_requirements": [
+        "FR-SUP-01"
+      ]
+    },
+    {
+      "name": "INVOICES",
+      "label_vi": "Hóa đơn và yêu cầu xuất hóa đơn",
+      "srs_requirements": [
+        "FR-CUS-06",
+        "FR-BIL-02",
+        "FR-BIL-05"
+      ]
+    },
+    {
+      "name": "EMPLOYEES",
+      "label_vi": "Nhân viên, tài khoản nội bộ và lời mời",
+      "srs_requirements": [
+        "FR-USR-01",
+        "FR-USR-02",
+        "FR-INV-01"
+      ]
+    },
+    {
+      "name": "ACCESS_CONTROL",
+      "label_vi": "Vai trò, permission và gán quyền/vai trò",
+      "srs_requirements": [
+        "FR-RBAC-01",
+        "FR-RBAC-02",
+        "FR-RBAC-03"
+      ]
+    },
+    {
+      "name": "STATISTICS",
+      "label_vi": "Thống kê đơn hàng và doanh thu",
+      "srs_requirements": [
+        "FR-STAT-01",
+        "FR-STAT-02"
+      ]
+    }
+  ],
+  "contextual_rules": {
+    "orders": {
+      "Chủ tiệm": {
+        "scope": "all",
+        "write": "All order/curtain/assignment operations specified in SRS, subject to business rules"
+      },
+      "Lễ tân": {
+        "scope": "all",
+        "write": "All order/curtain/assignment operations specified in SRS, subject to business rules"
+      },
+      "Thợ may": {
+        "scope": "assigned_to_self_as_SEWER",
+        "write": [
+          "ORDERED -> SEWING",
+          "SEWING -> SEWN"
+        ]
+      },
+      "Thợ lắp đặt": {
+        "scope": "assigned_to_self_as_INSTALLER",
+        "write": [
+          "SEWN -> INSTALLING",
+          "INSTALLING -> COMPLETED"
+        ]
+      }
+    },
+    "inventory": {
+      "Chủ tiệm": "Read/write inventory operations in SRS",
+      "Lễ tân": "Read/write inventory operations in SRS",
+      "Thợ may": "Read materials/history; write only stock-out to own SEWER-assigned eligible orders; approved design, backend enforcement deferred."
+    },
+    "employees": {
+      "Lễ tân": "Read working staff information needed for assignment; no invitation, account management or role assignment"
+    },
+    "self_account": "Every authenticated working user may read own profile and update own name with the required password; no WRITE_EMPLOYEES needed for self-service",
+    "public_customer": "No CUSTOMER role or internal permission required for the public flows in SRS"
+  },
+  "application_report": "docs/rbac-permission-application.json",
+  "applied_at": "2026-11-19T01:34:49.197578+00:00",
+  "actual_additions": {
+    "permissions": 15,
+    "roles": 3,
+    "role_permission_links": 32,
+    "user_role_links": 0
+  }
+}

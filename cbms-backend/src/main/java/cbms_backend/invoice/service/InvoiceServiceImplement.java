@@ -11,6 +11,7 @@ import cbms_backend.invoice.dto.InvoiceResponse;
 import cbms_backend.invoice.dto.UpdateInvoiceRequest;
 import cbms_backend.invoice.entity.Invoice;
 import cbms_backend.invoice.repository.InvoiceRepository;
+import cbms_backend.invoice.request.InvoiceRequestRepository;
 import cbms_backend.material.entity.StockMovement;
 import cbms_backend.material.entity.StockMovementType;
 import cbms_backend.material.repository.StockMovementRepository;
@@ -32,6 +33,7 @@ import java.util.UUID;
 public class InvoiceServiceImplement implements InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
+    private final InvoiceRequestRepository invoiceRequestRepository;
     private final OrderRepository orderRepository;
     private final StockMovementRepository stockMovementRepository;
     private final TaxConfig taxConfig;
@@ -39,16 +41,7 @@ public class InvoiceServiceImplement implements InvoiceService {
     @Override
     @Transactional
     public ApiResponse<InvoiceResponse> createInvoice(CreateInvoiceRequest request) {
-        Order order = orderRepository.findById(request.orderId())
-                .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
-
-        if (order.getStatus() == OrderStatus.CANCELED) {
-            throw new IllegalArgumentException("Cannot issue invoice for a canceled order");
-        }
-
-        if (invoiceRepository.existsByOrderId(request.orderId())) {
-            throw new InvoiceAlreadyExistsException("Invoice already exists for order " + request.orderId());
-        }
+        Order order = findOrderForIssuance(request.orderId());
 
         double subtotal = round(calculateOrderSubtotal(request.orderId()));
         double taxRate = taxConfig.getTaxRate();
@@ -77,16 +70,7 @@ public class InvoiceServiceImplement implements InvoiceService {
     @Override
     @Transactional
     public ApiResponse<InvoiceResponse> createCustomPriceInvoice(CreateCustomPriceInvoiceRequest request) {
-        Order order = orderRepository.findById(request.orderId())
-                .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
-
-        if (order.getStatus() == OrderStatus.CANCELED) {
-            throw new IllegalArgumentException("Cannot issue invoice for a canceled order");
-        }
-
-        if (invoiceRepository.existsByOrderId(request.orderId())) {
-            throw new InvoiceAlreadyExistsException("Invoice already exists for order " + request.orderId());
-        }
+        Order order = findOrderForIssuance(request.orderId());
 
         double subtotal = round(calculateOrderSubtotal(request.orderId()));
         double taxRate = taxConfig.getTaxRate();
@@ -136,8 +120,8 @@ public class InvoiceServiceImplement implements InvoiceService {
 
     private ApiResponse<InvoiceResponse> updateInvoiceEntity(Invoice invoice, UpdateInvoiceRequest request) {
         Order order = invoice.getOrder();
-        if (order != null && order.getStatus() == OrderStatus.CANCELED) {
-            throw new IllegalArgumentException("Cannot update invoice for a canceled order");
+        if (order != null && order.getStatus() != OrderStatus.COMPLETED) {
+            throw new IllegalArgumentException("Invoice updates require a completed order");
         }
 
         if (request.discount() != null && request.customPrice() != null) {
@@ -223,6 +207,22 @@ public class InvoiceServiceImplement implements InvoiceService {
                 .toList();
 
         return ApiResponse.success(list, "Invoices retrieved successfully");
+    }
+
+    private Order findOrderForIssuance(UUID orderId) {
+        // Use the same order lock as request submission to serialize issuance.
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
+        if (order.getStatus() != OrderStatus.COMPLETED) {
+            throw new IllegalArgumentException("Invoice issuance requires a completed order");
+        }
+        if (invoiceRepository.existsByOrderId(orderId)) {
+            throw new InvoiceAlreadyExistsException("Invoice already exists for order " + orderId);
+        }
+        if (invoiceRequestRepository.findByOrderId(orderId).isEmpty()) {
+            throw new IllegalArgumentException("Invoice issuance requires a customer invoice request");
+        }
+        return order;
     }
 
     private double calculateOrderSubtotal(UUID orderId) {
