@@ -1,7 +1,0 @@
-rank	version	description	type	script	checksum	success
-1	1	create gamestore schema	SQL	V1__create_users.sql	2090520500	true
-2	2	enforce purchase and review rules	SQL	V2__add_user_status.sql	674366356	true
-3	3	create roles and permissions	SQL	V3__create_roles_and_permissions.sql	-107389075	true
-4	4	create remaining tables	SQL	V4__create_remaining_tables.sql	-859753808	true
-5	5	add price to materials	SQL	V5__add_price_to_materials.sql	-682579993	true
-6	6	add discount to invoices	SQL	V6__add_discount_to_invoices.sql	-1327521551	true

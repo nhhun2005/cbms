@@ -49,3 +49,6 @@ Thumbs.db
 application.properties
 application.yml
 application.yaml
+
+# Local project documents
+/docs/
