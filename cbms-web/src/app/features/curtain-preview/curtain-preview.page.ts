@@ -1,6 +1,8 @@
+import { DecimalPipe } from '@angular/common';
 import {
   Component,
   ElementRef,
+  InjectionToken,
   OnDestroy,
   computed,
   effect,
@@ -8,15 +10,21 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { PreviewState } from './preview-state.service';
-import {
-  containedImageBounds,
-  imageFileError,
-  normalizedPoint,
-  validQuadrilateral,
-} from './selection.geometry';
+import { CurtainTransform, DEFAULT_TRANSFORM, PreviewState } from './preview-state.service';
+import type { CurtainRenderer as ThreeCurtainRenderer } from './rendering/curtain-renderer';
+import { inverseHomography } from './rendering/perspective.geometry';
+import { containedImageBounds, imageFileError, normalizedPoint } from './selection.geometry';
+
+type CurtainRenderer = Pick<ThreeCurtainRenderer, 'loadModel' | 'resize' | 'render' | 'dispose'>;
+type CurtainRendererConstructor = new (canvas: HTMLCanvasElement) => CurtainRenderer;
+
+export const CURTAIN_RENDERER = new InjectionToken<() => Promise<CurtainRendererConstructor>>(
+  'Curtain renderer',
+  { factory: () => async () => (await import('./rendering/curtain-renderer')).CurtainRenderer },
+);
 
 @Component({
+  imports: [DecimalPipe],
   selector: 'app-curtain-preview-page',
   templateUrl: './curtain-preview.page.html',
   styleUrl: './curtain-preview.page.css',
@@ -24,10 +32,12 @@ import {
 export class CurtainPreviewPage implements OnDestroy {
   readonly state = inject(PreviewState);
   readonly error = signal('');
-  readonly loading = signal(false);
-  readonly confirmed = signal(false);
+  readonly status = this.state.status.asReadonly();
+  readonly editing = computed(() => ['SELECTING_REGION', 'IMAGE_ERROR'].includes(this.status()));
   readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
-  readonly valid = computed(() => validQuadrilateral(this.state.corners()));
+  readonly overlay = viewChild<ElementRef<HTMLElement>>('overlay');
+  readonly matrix = computed(() => inverseHomography(this.state.corners()));
+  readonly valid = computed(() => this.matrix() !== null);
   readonly polygon = computed(() =>
     this.state
       .corners()
@@ -37,16 +47,27 @@ export class CurtainPreviewPage implements OnDestroy {
   readonly viewBox = computed(
     () => `0 0 ${this.state.dimensions().width} ${this.state.dimensions().height}`,
   );
-  readonly stageSize = signal({ width: 1, height: 1 });
+  readonly stageSize = signal({ width: 0, height: 0 });
+  readonly imageBox = computed(() => {
+    const { width, height } = this.state.dimensions();
+    return containedImageBounds({ left: 0, top: 0, ...this.stageSize() }, width, height);
+  });
   readonly handleRadius = computed(() => {
-    const dimensions = this.state.dimensions();
-    const stage = this.stageSize();
-    const scale = Math.min(stage.width / dimensions.width, stage.height / dimensions.height);
+    const scale = this.imageBox().width / this.state.dimensions().width;
     return scale > 0 ? 22 / scale : 22;
   });
+  readonly controls = [
+    { key: 'scaleX', label: 'Chiều rộng', min: 50, max: 150 },
+    { key: 'scaleY', label: 'Chiều cao', min: 50, max: 150 },
+    { key: 'offsetX', label: 'Vị trí ngang', min: -50, max: 50 },
+    { key: 'offsetY', label: 'Vị trí dọc', min: -50, max: 50 },
+  ] as const;
   private drag: { index: number; pointerId: number } | null = null;
-  private loadVersion = 0;
-  private pendingUrl: string | null = null;
+  private pendingPhoto: { element: HTMLImageElement; url: string } | null = null;
+  private modelRequest: AbortController | null = null;
+  private readonly loadRenderer = inject(CURTAIN_RENDERER);
+  private renderer: CurtainRenderer | null = null;
+  private canvas: HTMLCanvasElement | null = null;
 
   constructor() {
     effect((onCleanup) => {
@@ -59,6 +80,25 @@ export class CurtainPreviewPage implements OnDestroy {
       observer.observe(stage);
       onCleanup(() => observer.disconnect());
     });
+
+    effect((onCleanup) => {
+      if (this.status() !== 'READY') return;
+      const matrix = this.matrix();
+      const transform = this.state.transform();
+      const size = this.imageBox();
+      const renderer = this.renderer;
+      if (!renderer || !matrix || !size.width || !size.height) return;
+      const frame = requestAnimationFrame(() => {
+        if (this.status() !== 'READY' || renderer !== this.renderer) return;
+        try {
+          renderer.resize(size.width, size.height);
+          renderer.render(matrix, transform);
+        } catch {
+          this.failRendering('Không thể hiển thị rèm 3D. Vui lòng thử lại.');
+        }
+      });
+      onCleanup(() => cancelAnimationFrame(frame));
+    });
   }
 
   async upload(event: Event): Promise<void> {
@@ -66,48 +106,49 @@ export class CurtainPreviewPage implements OnDestroy {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    this.cancelPhoto();
+    this.cancelDrag();
+    this.releaseRenderer();
     const validation = imageFileError(file);
     if (validation) {
       this.error.set(validation);
+      this.state.status.set('IMAGE_ERROR');
       return;
     }
-    const version = ++this.loadVersion;
-    this.loading.set(true);
+
+    this.state.status.set('IMAGE_LOADING');
     this.error.set('');
-    const url = URL.createObjectURL(file);
-    this.pendingUrl = url;
-    const image = new Image();
-    image.src = url;
     try {
-      await image.decode();
-      if (version !== this.loadVersion) {
-        URL.revokeObjectURL(url);
-        return;
+      const element = new Image();
+      const url = URL.createObjectURL(file);
+      const pending = { element, url };
+      this.pendingPhoto = pending;
+      try {
+        element.src = url;
+        await element.decode();
+        if (this.pendingPhoto !== pending) return;
+        if (
+          !element.naturalWidth ||
+          !element.naturalHeight ||
+          element.naturalWidth * element.naturalHeight > 40_000_000
+        ) {
+          throw new Error('Invalid image dimensions');
+        }
+      } catch (error) {
+        if (this.pendingPhoto !== pending) return;
+        throw error;
       }
-      if (
-        !image.naturalWidth ||
-        !image.naturalHeight ||
-        image.naturalWidth * image.naturalHeight > 40_000_000
-      ) {
-        throw new Error('image dimensions');
-      }
-      this.state.setImage(file, url, image.naturalWidth, image.naturalHeight);
-      this.pendingUrl = null;
-      this.confirmed.set(false);
+      this.pendingPhoto = null;
+      this.state.setImage(file, url, element.naturalWidth, element.naturalHeight);
     } catch {
-      URL.revokeObjectURL(url);
-      if (version === this.loadVersion)
-        this.error.set('Không thể đọc ảnh hoặc ảnh lớn hơn 40 megapixel. Vui lòng chọn ảnh khác.');
-    } finally {
-      if (version === this.loadVersion) {
-        this.loading.set(false);
-        this.pendingUrl = null;
-      }
+      this.cancelPhoto();
+      this.state.status.set('IMAGE_ERROR');
+      this.error.set('Không thể đọc ảnh hoặc ảnh lớn hơn 40 megapixel. Vui lòng chọn ảnh khác.');
     }
   }
 
   pointerDown(event: PointerEvent, index?: number): void {
-    if (event.button !== 0 || this.loading() || this.confirmed() || !event.isPrimary) return;
+    if (event.button !== 0 || !this.editing() || !event.isPrimary) return;
     const bounds = this.bounds();
     if (!bounds) return;
     const point = normalizedPoint(event.clientX, event.clientY, bounds);
@@ -124,7 +165,7 @@ export class CurtainPreviewPage implements OnDestroy {
   }
 
   pointerMove(event: PointerEvent): void {
-    if (!this.drag || this.drag.pointerId !== event.pointerId) return;
+    if (!this.editing() || !this.drag || this.drag.pointerId !== event.pointerId) return;
     const bounds = this.bounds();
     if (!bounds) return;
     const point = normalizedPoint(event.clientX, event.clientY, bounds, true);
@@ -136,9 +177,7 @@ export class CurtainPreviewPage implements OnDestroy {
 
   pointerUp(event: PointerEvent): void {
     if (this.drag?.pointerId !== event.pointerId) return;
-    this.drag = null;
-    const stage = this.stage()?.nativeElement;
-    if (stage?.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+    this.cancelDrag();
   }
 
   moveCorner(event: KeyboardEvent, index: number): void {
@@ -150,7 +189,7 @@ export class CurtainPreviewPage implements OnDestroy {
     };
     const direction = delta[event.key];
     const bounds = this.bounds();
-    if (!direction || !bounds || this.confirmed()) return;
+    if (!direction || !bounds || !this.editing()) return;
     event.preventDefault();
     const step = event.shiftKey ? 10 : 1;
     this.state.corners.update((points) =>
@@ -166,15 +205,81 @@ export class CurtainPreviewPage implements OnDestroy {
   }
 
   resetCorners(): void {
+    this.editSelection();
     this.state.corners.set([]);
-    this.confirmed.set(false);
   }
-  confirmSelection(): void {
-    if (this.valid()) this.confirmed.set(true);
+
+  editSelection(): void {
+    this.cancelDrag();
+    if (this.modelRequest) this.releaseRenderer();
+    this.error.set('');
+    this.state.status.set('SELECTING_REGION');
   }
+
+  async confirmSelection(): Promise<void> {
+    const matrix = this.matrix();
+    const overlay = this.overlay()?.nativeElement;
+    if (!matrix || !overlay || this.modelRequest || this.status() === 'IMAGE_LOADING') return;
+    this.cancelDrag();
+    this.error.set('');
+    this.state.status.set('MODEL_LOADING');
+
+    if (!this.renderer) {
+      const request = new AbortController();
+      this.modelRequest = request;
+      try {
+        const Renderer = await this.loadRenderer();
+        if (request.signal.aborted) return;
+        const canvas = document.createElement('canvas');
+        this.renderer = new Renderer(canvas);
+        this.canvas = canvas;
+        canvas.style.cssText = 'display:block;width:100%;height:100%';
+        canvas.addEventListener('webglcontextlost', this.contextLost);
+        overlay.append(canvas);
+      } catch {
+        if (!request.signal.aborted) {
+          this.failRendering('Không thể khởi tạo xem thử 3D. Trình duyệt cần hỗ trợ WebGL 2.');
+        }
+        return;
+      }
+
+      try {
+        await this.renderer.loadModel(request.signal);
+      } catch {
+        if (!request.signal.aborted) {
+          this.releaseRenderer();
+          this.state.status.set('MODEL_ERROR');
+          this.error.set('Không thể tải mô hình rèm. Vui lòng thử lại.');
+        }
+        return;
+      }
+      if (request.signal.aborted) return;
+      this.modelRequest = null;
+    }
+
+    try {
+      const { width, height } = this.imageBox();
+      this.renderer.resize(Math.max(1, width), Math.max(1, height));
+      this.renderer.render(matrix, this.state.transform());
+      this.state.status.set('READY');
+    } catch {
+      this.failRendering('Không thể hiển thị rèm 3D. Vui lòng thử lại.');
+    }
+  }
+
+  updateTransform(key: keyof CurtainTransform, event: Event): void {
+    const value = (event.target as HTMLInputElement).valueAsNumber;
+    this.state.transform.update((current) => ({ ...current, [key]: value / 100 }));
+  }
+
+  resetTransform(): void {
+    this.state.transform.set(DEFAULT_TRANSFORM);
+  }
+
   ngOnDestroy(): void {
-    ++this.loadVersion;
-    if (this.pendingUrl) URL.revokeObjectURL(this.pendingUrl);
+    this.cancelPhoto();
+    this.releaseRenderer();
+    this.state.reset();
   }
 
   private bounds() {
@@ -185,5 +290,46 @@ export class CurtainPreviewPage implements OnDestroy {
       this.state.dimensions().width,
       this.state.dimensions().height,
     );
+  }
+
+  private cancelPhoto(): void {
+    if (!this.pendingPhoto) return;
+    const { url, element } = this.pendingPhoto;
+    this.pendingPhoto = null;
+    element.removeAttribute('src');
+    URL.revokeObjectURL(url);
+  }
+
+  private cancelDrag(): void {
+    if (!this.drag) return;
+    const { pointerId } = this.drag;
+    this.drag = null;
+    const stage = this.stage()?.nativeElement;
+    if (stage?.hasPointerCapture(pointerId)) stage.releasePointerCapture(pointerId);
+  }
+
+  private readonly contextLost = (event: Event): void => {
+    event.preventDefault();
+    if (this.editing()) {
+      this.releaseRenderer();
+      return;
+    }
+    this.failRendering('Kết nối đồ họa đã bị gián đoạn. Vui lòng thử lại.');
+  };
+
+  private failRendering(message: string): void {
+    this.releaseRenderer();
+    this.state.status.set('RENDER_ERROR');
+    this.error.set(message);
+  }
+
+  private releaseRenderer(): void {
+    this.modelRequest?.abort();
+    this.modelRequest = null;
+    this.canvas?.removeEventListener('webglcontextlost', this.contextLost);
+    this.canvas?.remove();
+    this.canvas = null;
+    this.renderer?.dispose();
+    this.renderer = null;
   }
 }

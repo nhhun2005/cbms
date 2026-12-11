@@ -69,6 +69,14 @@ export function validQuadrilateral(points: readonly Point[]): boolean {
   return area >= 0.001;
 }
 
+/** Top-left, top-right, bottom-right, bottom-left in image coordinates. */
+export function validCurtainRegion(points: readonly Point[]): boolean {
+  if (!validQuadrilateral(points)) return false;
+  const [tl, tr, br, bl] = points;
+  const clockwise = (tr.x - tl.x) * (br.y - tl.y) - (tr.y - tl.y) * (br.x - tl.x) > 0;
+  return clockwise && tl.x < tr.x && bl.x < br.x && tl.y < bl.y && tr.y < br.y;
+}
+
 export function imageFileError(file: Pick<File, 'type' | 'size'>): string | null {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
     return 'Vui lòng chọn ảnh JPG, PNG hoặc WebP.';

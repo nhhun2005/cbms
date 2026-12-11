@@ -51,8 +51,28 @@
   background: #eef2f5;
   border-radius: 10px;
   overflow: hidden;
-  touch-action: none;
   user-select: none;
+}
+.image-stage.selecting {
+  touch-action: none;
+}
+.curtain-overlay {
+  position: absolute;
+  pointer-events: none;
+}
+.curtain-controls {
+  display: grid;
+  gap: 14px;
+}
+.curtain-controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+}
+.curtain-controls input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #08786c;
 }
 .image-stage img,
 .image-stage svg {

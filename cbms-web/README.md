@@ -61,8 +61,9 @@ Không có ESLint trong dự án; dùng Angular strict compilation, Vitest và P
 ## Giới hạn đã xác định
 
 - Google Maps: **Sắp ra mắt**, không yêu cầu key, không script/marker giả. Sửa địa chỉ giữ nguyên tọa độ có sẵn.
-- Three.js: hoãn theo yêu cầu. Upload JPG/PNG/WebP tối đa10MB/40MP, chọn/kéo bốn góc, polygon, kiểm tra vùng và tọa độ chuẩn hóa đã có. `PreviewState.selection()` là điểm nối renderer sau này; ảnh giữ trong memory, không upload/lưu khi chưa có API.
-- Chưa có public fabric catalog/texture hay liên kết vải với Curtain. Không gọi API kho nội bộ để lộ tồn/giá cho khách. Chọn vải/renderer được ghi rõ chưa hỗ trợ.
+- Xem thử rèm 3D tại `/preview`. Ảnh JPG, PNG và WebP hỗ trợ tối đa 10 MB và 40 MP. Chọn bốn góc theo thứ tự trên trái, trên phải, dưới phải và dưới trái. Trên trình duyệt hỗ trợ WebGL 2, khu vực xem thử cho phép chỉnh chiều rộng, chiều cao và vị trí rèm. Ảnh chỉ được giữ trong bộ nhớ của trang và được giải phóng khi rời đi.
+- Three.js tải khi xác nhận vùng chọn. Renderer chiếu mô hình GLB lên một texture trong suốt và dùng homography để ghép khớp với tứ giác trên ảnh. `public/models/curtain-default.glb` là mô hình hai tấm rèm nguyên bản của dự án với vật liệu PBR và trục Y hướng lên, mặt trước theo +Z.
+- Xem thử dùng một mẫu rèm mặc định. Danh mục vải công khai và liên kết vải với đơn hàng nằm ngoài luồng xem thử.
 - Phone-only public lookup chưa xác minh sở hữu số/OTP/rate limit. UI chỉ hiển thị DTO công khai, không lấy tên/địa chỉ nội bộ theo dữ liệu mẫu Penpot.
 - Dashboard/thống kê tổng hợp từ danh sách đầy đủ thật, chưa có endpoint thống kê riêng; chưa kiểm thử tải50 người/NFR thời gian.
 - Chưa có local font Inter/Inter Tight assets; CSS dùng fallback hệ thống khi không cài font.

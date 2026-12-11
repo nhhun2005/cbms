@@ -4,6 +4,7 @@ import {
   imageFileError,
   normalizedPoint,
   validQuadrilateral,
+  validCurtainRegion,
 } from './selection.geometry';
 
 describe('room image geometry', () => {
@@ -30,6 +31,17 @@ describe('room image geometry', () => {
     ];
     expect(validQuadrilateral(square)).toBe(true);
     expect(validQuadrilateral([...square].reverse())).toBe(true);
+  });
+  it('requires the semantic order for curtain regions', () => {
+    const angled = [
+      { x: 0.15, y: 0.2 },
+      { x: 0.75, y: 0.1 },
+      { x: 0.9, y: 0.85 },
+      { x: 0.2, y: 0.65 },
+    ];
+    expect(validCurtainRegion(angled)).toBe(true);
+    expect(validCurtainRegion([...angled].reverse())).toBe(false);
+    expect(validCurtainRegion([...angled.slice(1), angled[0]])).toBe(false);
   });
   it('rejects crossed, concave, collinear, duplicate, tiny and out of image regions', () => {
     const a = { x: 0, y: 0 },
