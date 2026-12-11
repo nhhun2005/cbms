@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { PREVIEW_FABRICS } from './preview-fabrics';
 import { CurtainTransform, DEFAULT_TRANSFORM, PreviewState } from './preview-state.service';
 import type { CurtainRenderer as ThreeCurtainRenderer } from './rendering/curtain-renderer';
 import { inverseHomography } from './rendering/perspective.geometry';
@@ -56,6 +57,10 @@ export class CurtainPreviewPage implements OnDestroy {
     const scale = this.imageBox().width / this.state.dimensions().width;
     return scale > 0 ? 22 / scale : 22;
   });
+  readonly fabrics = PREVIEW_FABRICS;
+  readonly selectedFabric = computed(
+    () => this.fabrics.find((fabric) => fabric.id === this.state.materialId()) ?? this.fabrics[0],
+  );
   readonly controls = [
     { key: 'scaleX', label: 'Chiều rộng', min: 50, max: 150 },
     { key: 'scaleY', label: 'Chiều cao', min: 50, max: 150 },
@@ -85,6 +90,7 @@ export class CurtainPreviewPage implements OnDestroy {
       if (this.status() !== 'READY') return;
       const matrix = this.matrix();
       const transform = this.state.transform();
+      const fabric = this.selectedFabric();
       const size = this.imageBox();
       const renderer = this.renderer;
       if (!renderer || !matrix || !size.width || !size.height) return;
@@ -92,7 +98,7 @@ export class CurtainPreviewPage implements OnDestroy {
         if (this.status() !== 'READY' || renderer !== this.renderer) return;
         try {
           renderer.resize(size.width, size.height);
-          renderer.render(matrix, transform);
+          renderer.render(matrix, transform, fabric);
         } catch {
           this.failRendering('Không thể hiển thị rèm 3D. Vui lòng thử lại.');
         }
@@ -260,7 +266,7 @@ export class CurtainPreviewPage implements OnDestroy {
     try {
       const { width, height } = this.imageBox();
       this.renderer.resize(Math.max(1, width), Math.max(1, height));
-      this.renderer.render(matrix, this.state.transform());
+      this.renderer.render(matrix, this.state.transform(), this.selectedFabric());
       this.state.status.set('READY');
     } catch {
       this.failRendering('Không thể hiển thị rèm 3D. Vui lòng thử lại.');

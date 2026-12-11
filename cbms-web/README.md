@@ -63,7 +63,7 @@ Không có ESLint trong dự án; dùng Angular strict compilation, Vitest và P
 - Google Maps: **Sắp ra mắt**, không yêu cầu key, không script/marker giả. Sửa địa chỉ giữ nguyên tọa độ có sẵn.
 - Xem thử rèm 3D tại `/preview`. Ảnh JPG, PNG và WebP hỗ trợ tối đa 10 MB và 40 MP. Chọn bốn góc theo thứ tự trên trái, trên phải, dưới phải và dưới trái. Trên trình duyệt hỗ trợ WebGL 2, khu vực xem thử cho phép chỉnh chiều rộng, chiều cao và vị trí rèm. Ảnh chỉ được giữ trong bộ nhớ của trang và được giải phóng khi rời đi.
 - Three.js tải khi xác nhận vùng chọn. Renderer chiếu mô hình GLB lên một texture trong suốt và dùng homography để ghép khớp với tứ giác trên ảnh. `public/models/curtain-default.glb` là mô hình hai tấm rèm nguyên bản của dự án với vật liệu PBR và trục Y hướng lên, mặt trước theo +Z.
-- Xem thử dùng một mẫu rèm mặc định. Danh mục vải công khai và liên kết vải với đơn hàng nằm ngoài luồng xem thử.
+- Sau khi xác nhận vùng chọn, có thể đổi giữa Linen tự nhiên, Cotton xanh ô liu có vân dệt và Nhung xanh đêm. Mẫu vải được chọn trên trình duyệt và giữ khi chỉnh lại vùng chọn. Danh mục mẫu nằm trong `preview-fabrics.ts`.
 - Phone-only public lookup chưa xác minh sở hữu số/OTP/rate limit. UI chỉ hiển thị DTO công khai, không lấy tên/địa chỉ nội bộ theo dữ liệu mẫu Penpot.
 - Dashboard/thống kê tổng hợp từ danh sách đầy đủ thật, chưa có endpoint thống kê riêng; chưa kiểm thử tải50 người/NFR thời gian.
 - Chưa có local font Inter/Inter Tight assets; CSS dùng fallback hệ thống khi không cài font.

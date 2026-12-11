@@ -89,6 +89,38 @@ describe('CurtainPreviewPage', () => {
     expect(renderer.render).toHaveBeenLastCalledWith(
       page.matrix(),
       expect.objectContaining({ scaleX: 1.25 }),
+      expect.objectContaining({ id: 'linen-natural' }),
+    );
+  });
+
+  it('changes fabric on the current preview and reapplies it after editing the region', async () => {
+    await page.confirmSelection();
+    fixture.detectChanges();
+    page.stageSize.set({ width: 800, height: 600 });
+
+    const cotton = fixture.nativeElement.querySelector(
+      'input[name="preview-fabric"][value="cotton-olive"]',
+    ) as HTMLInputElement;
+    expect(cotton).not.toBeNull();
+    cotton.click();
+    fixture.detectChanges();
+
+    expect(page.state.selection()?.materialId).toBe('cotton-olive');
+    await vi.waitFor(() => {
+      expect(renderer.render).toHaveBeenLastCalledWith(
+        page.matrix(),
+        page.state.transform(),
+        expect.objectContaining({ id: 'cotton-olive' }),
+      );
+    });
+    expect(page.state.corners()).toEqual(corners);
+    page.editSelection();
+    await page.confirmSelection();
+    expect(renderer.loadModel).toHaveBeenCalledOnce();
+    expect(renderer.render).toHaveBeenLastCalledWith(
+      page.matrix(),
+      page.state.transform(),
+      expect.objectContaining({ id: 'cotton-olive' }),
     );
   });
 

@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import type { PreviewFabricId } from './preview-fabrics';
 import { Point, validCurtainRegion } from './selection.geometry';
 
 export interface PreviewSelection {
@@ -40,7 +41,7 @@ export class PreviewState {
   readonly image = signal<File | null>(null);
   readonly dimensions = signal({ width: 0, height: 0 });
   readonly corners = signal<Point[]>([]);
-  readonly materialId = signal<string | null>(null);
+  readonly materialId = signal<PreviewFabricId | null>(null);
   readonly status = signal<PreviewStatus>('IDLE');
   readonly transform = signal<CurtainTransform>(DEFAULT_TRANSFORM);
 

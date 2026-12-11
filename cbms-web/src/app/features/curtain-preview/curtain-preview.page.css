@@ -99,6 +99,47 @@
   flex-direction: column;
   gap: 18px;
 }
+.fabric-picker {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.fabric-picker legend {
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+.fabric-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #c4d3d8;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.fabric-option:has(input:checked) {
+  border-color: #08786c;
+  background: #f0f8f6;
+}
+.fabric-option input {
+  accent-color: #08786c;
+}
+.fabric-swatch {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 4px;
+  border: 1px solid rgba(24, 54, 72, 0.24);
+}
+.fabric-swatch.woven {
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 2px, #0002 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 2px, #fff3 2px 3px);
+}
 .steps {
   counter-reset: preview-step;
   padding-left: 24px;

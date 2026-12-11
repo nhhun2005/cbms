@@ -138,6 +138,27 @@
           <p role="status">Đang tải mô hình rèm…</p>
         }
         @case ('READY') {
+          <fieldset class="fabric-picker">
+            <legend>Chất liệu vải</legend>
+            @for (fabric of fabrics; track fabric.id) {
+              <label class="fabric-option">
+                <input
+                  type="radio"
+                  name="preview-fabric"
+                  [value]="fabric.id"
+                  [checked]="selectedFabric().id === fabric.id"
+                  (change)="state.materialId.set(fabric.id)"
+                />
+                <span
+                  class="fabric-swatch"
+                  [class.woven]="fabric.weaveStrength > 0"
+                  [style.background-color]="fabric.color"
+                  aria-hidden="true"
+                ></span>
+                <span>{{ fabric.name }}</span>
+              </label>
+            }
+          </fieldset>
           <div class="curtain-controls">
             @for (control of controls; track control.key) {
               <label>

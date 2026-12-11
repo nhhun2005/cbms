@@ -1,19 +1,26 @@
 import {
   Camera,
+  DataTexture,
   DirectionalLight,
   Group,
   HemisphereLight,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix3,
   Mesh,
+  MeshStandardMaterial,
   NoBlending,
   OrthographicCamera,
   PlaneGeometry,
+  RepeatWrapping,
   Scene,
   ShaderMaterial,
+  SRGBColorSpace,
   Vector2,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import type { PreviewFabric } from '../preview-fabrics';
 import type { CurtainTransform } from '../preview-state.service';
 import { disposeCurtainModel, loadCurtainModel } from './curtain-model.loader';
 import type { inverseHomography } from './perspective.geometry';
@@ -28,6 +35,9 @@ export class CurtainRenderer {
   private readonly plane = new PlaneGeometry(2, 2);
   private readonly material: ShaderMaterial;
   private model: Group | null = null;
+  private readonly fabricMaterials = new Set<MeshStandardMaterial>();
+  private weaveTexture: DataTexture | null = null;
+  private appliedFabric: PreviewFabric | null = null;
   private projectionDirty = true;
   private disposed = false;
 
@@ -105,6 +115,13 @@ export class CurtainRenderer {
     }
     this.model = model;
     this.modelScene.add(model);
+    model.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (material instanceof MeshStandardMaterial) this.fabricMaterials.add(material);
+      }
+    });
   }
 
   resize(width: number, height: number): void {
@@ -122,10 +139,12 @@ export class CurtainRenderer {
   render(
     matrix: NonNullable<ReturnType<typeof inverseHomography>>,
     transform: CurtainTransform,
+    fabric: PreviewFabric,
   ): void {
     if (!this.model || this.renderer.getContext().isContextLost()) {
       throw new Error('Curtain renderer is unavailable');
     }
+    this.applyFabric(fabric);
     if (this.projectionDirty) {
       this.renderer.setRenderTarget(this.target);
       this.renderer.render(this.modelScene, this.modelCamera);
@@ -138,9 +157,40 @@ export class CurtainRenderer {
     this.renderer.render(this.composition, this.screen);
   }
 
+  private applyFabric(fabric: PreviewFabric): void {
+    if (this.appliedFabric === fabric) return;
+    const weave = fabric.weaveStrength > 0 ? (this.weaveTexture ??= createWeaveTexture()) : null;
+
+    for (const material of this.fabricMaterials) {
+      material.color.set(fabric.color);
+      material.roughness = fabric.roughness;
+      const previousMap = material.map;
+      const previousBumpMap = material.bumpMap;
+      if (material.map === null || material.map === this.weaveTexture) material.map = weave;
+      if (material.bumpMap === null || material.bumpMap === this.weaveTexture) {
+        material.bumpMap = weave;
+        material.bumpScale = fabric.weaveStrength;
+      }
+      if (previousMap !== material.map || previousBumpMap !== material.bumpMap) {
+        material.needsUpdate = true;
+      }
+    }
+
+    this.appliedFabric = fabric;
+    this.projectionDirty = true;
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.weaveTexture) {
+      for (const material of this.fabricMaterials) {
+        if (material.map === this.weaveTexture) material.map = null;
+        if (material.bumpMap === this.weaveTexture) material.bumpMap = null;
+      }
+      this.weaveTexture.dispose();
+    }
+    this.fabricMaterials.clear();
     if (this.model) {
       this.model.removeFromParent();
       disposeCurtainModel(this.model);
@@ -152,4 +202,27 @@ export class CurtainRenderer {
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
+}
+
+/** A small repeating weave tile that follows the model UVs. */
+function createWeaveTexture(): DataTexture {
+  const size = 8;
+  const pixels = new Uint8Array(size * size * 4);
+  const thread = [220, 245, 255, 239];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const vertical = x < size / 2 === y < size / 2;
+      const shade = thread[(vertical ? x : y) % thread.length];
+      pixels.set([shade, shade, shade, 255], (y * size + x) * 4);
+    }
+  }
+  const texture = new DataTexture(pixels, size, size);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.repeat.set(56, 56);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
