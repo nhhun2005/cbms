@@ -14,6 +14,25 @@
 @if (loading()) {
   <p role="status">Đang tải hóa đơn…</p>
 }
+@if (canWrite() && eligibleOrders().length) {
+  <section class="card">
+    <h2>Lập hóa đơn cho đơn hoàn thành</h2>
+    <label for="invoice-order">Đơn hàng</label>
+    <select id="invoice-order" [formControl]="orderChoice">
+      <option value="">Chọn đơn chưa có hóa đơn</option>
+      @for (order of eligibleOrders(); track order.id) {
+        <option [value]="order.id">{{ orderName(order.id) }}</option>
+      }
+    </select>
+    <button
+      class="secondary"
+      (click)="chooseOrder(orderChoice.value)"
+      [disabled]="busy() || !orderChoice.value"
+    >
+      Lập hóa đơn
+    </button>
+  </section>
+}
 <section class="card">
   <h2>Yêu cầu xuất hóa đơn</h2>
   @if (requests(); as queue) {
@@ -101,12 +120,10 @@
     </div>
   </section>
 }
-@if (selectedRequest() || editing()) {
+@if (issuanceOrderId() || editing()) {
   <form class="card" (submit)="$event.preventDefault(); save()">
     <h2>
-      {{
-        editing() ? 'Cập nhật hóa đơn' : 'Lập hóa đơn · ' + orderName(selectedRequest()!.orderId)
-      }}
+      {{ editing() ? 'Cập nhật hóa đơn' : 'Lập hóa đơn · ' + orderName(issuanceOrderId()!) }}
     </h2>
     <div class="actions" style="margin-bottom: 24px">
       <button
@@ -142,7 +159,7 @@
       ><button
         type="button"
         class="secondary"
-        (click)="selectedRequest.set(null); editing.set(false)"
+        (click)="issuanceOrderId.set(null); editing.set(false)"
         [disabled]="busy()"
       >
         Hủy

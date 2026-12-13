@@ -80,7 +80,7 @@ public class SupplierServiceImplement implements SupplierService {
     @Override
     @Transactional
     public ApiResponse<Void> deleteSupplier(UUID id) {
-        Supplier supplier = supplierRepository.findById(id)
+        Supplier supplier = supplierRepository.lockById(id)
                 .orElseThrow(() -> new SupplierNotExistsException("Supplier does not exist"));
 
         if (stockMovementRepository.existsBySupplierId(id)) {

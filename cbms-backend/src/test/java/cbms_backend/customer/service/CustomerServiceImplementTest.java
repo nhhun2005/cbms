@@ -17,6 +17,7 @@ import cbms_backend.customer.entity.CustomerAddress;
 import cbms_backend.customer.entity.CustomerInformation;
 import cbms_backend.customer.entity.Gender;
 import cbms_backend.customer.repository.CustomerAddressRepository;
+import cbms_backend.order.repository.OrderRepository;
 import cbms_backend.customer.repository.CustomerInformationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,9 @@ class CustomerServiceImplementTest {
 
     @Mock
     private CustomerAddressRepository customerAddressRepository;
+
+    @Mock
+    private OrderRepository orders;
 
     @InjectMocks
     private CustomerServiceImplement customerService;

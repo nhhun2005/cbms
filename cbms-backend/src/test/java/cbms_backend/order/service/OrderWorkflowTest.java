@@ -1,5 +1,7 @@
 package cbms_backend.order.service;
 
+import static cbms_backend.SrsTestStaff.owner;
+
 import cbms_backend.customer.repository.*;
 import cbms_backend.invoice.repository.InvoiceRepository;
 import cbms_backend.material.entity.*;
@@ -48,14 +50,14 @@ class OrderWorkflowTest {
                 || (from == OrderStatus.INSTALLING && to == OrderStatus.COMPLETED);
         if (allowed) {
             when(orders.save(order)).thenReturn(order);
-            assertEquals(to, service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(to)).getData().status());
+            assertEquals(to, service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(to), owner()).getData().status());
         } else if (from == OrderStatus.CANCELED && to == OrderStatus.CANCELED) {
-            service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(to));
+            service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(to), owner());
             verifyNoInteractions(materials, movements);
             verify(orders, never()).save(any());
         } else {
             assertThrows(IllegalArgumentException.class,
-                    () -> service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(to)));
+                    () -> service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(to), owner()));
             assertEquals(from, order.getStatus());
             verify(orders, never()).save(any());
             verifyNoInteractions(materials, movements);
@@ -75,11 +77,11 @@ class OrderWorkflowTest {
         second.setMaterial(material); second.setQuantity(2.0); second.setType(StockMovementType.OUT);
         when(orders.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(orders.save(order)).thenReturn(order);
-        when(movements.findByOrderIdAndType(order.getId(), StockMovementType.OUT))
+        when(movements.findByOrderIdAndTypeAndVoidedAtIsNull(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(first, second));
         when(materials.findByIdForUpdate(material.getId())).thenReturn(Optional.of(material));
-        service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(OrderStatus.CANCELED));
-        service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(OrderStatus.CANCELED));
+        service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(OrderStatus.CANCELED), owner());
+        service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(OrderStatus.CANCELED), owner());
         assertEquals(15.0, material.getQuantity());
         assertEquals(OrderStatus.CANCELED, order.getStatus());
         ArgumentCaptor<StockMovement> returned = ArgumentCaptor.forClass(StockMovement.class);

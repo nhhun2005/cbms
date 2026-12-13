@@ -1,3 +1,4 @@
+import { SessionService } from '../auth/session.service';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -13,6 +14,8 @@ import { CustomerApi } from './customer.api';
   templateUrl: './customers.page.html',
 })
 export class CustomersPage implements OnInit {
+  readonly canWrite = () => this.session.has('WRITE_CUSTOMERS');
+  private readonly session = inject(SessionService);
   private readonly api = inject(CustomerApi);
   private readonly confirm = inject(ConfirmationService);
   readonly customers = signal<Customer[]>([]);

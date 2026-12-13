@@ -2,11 +2,12 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { Invoice, Order } from '../../core/models/domain.models';
+import { ApiClient } from '../../core/api/api-client';
 import { errorMessage } from '../../core/error-message';
-import { OrderApi } from '../orders/order.api';
-import { InvoiceApi } from '../invoices/invoice.api';
-import { groupedOrders, monthlyStatistics } from './statistics.utils';
+interface Report {
+  months: { month: number; orderCount: number; revenue: number }[];
+  groups: { id: string; name: string; count: number }[];
+}
 
 @Component({
   selector: 'app-statistics-page',
@@ -14,10 +15,10 @@ import { groupedOrders, monthlyStatistics } from './statistics.utils';
   templateUrl: './statistics.page.html',
 })
 export class StatisticsPage implements OnInit {
-  private readonly api = inject(OrderApi);
-  private readonly invoiceApi = inject(InvoiceApi);
-  readonly orders = signal<Order[]>([]);
-  readonly invoices = signal<Invoice[]>([]);
+  private readonly api = inject(ApiClient);
+  private requestVersion = 0;
+  readonly rows = signal<Report['months']>([]);
+  readonly groups = signal<Report['groups']>([]);
   readonly loading = signal(true);
   readonly error = signal('');
   readonly year = signal(
@@ -44,44 +45,45 @@ export class StatisticsPage implements OnInit {
       Validators.pattern(/^[0-9]{4}$/),
     ],
   });
-  readonly rows = computed(() => monthlyStatistics(this.orders(), this.invoices(), this.year()));
-  readonly total = computed(() => this.rows().reduce((s, r) => s + r.revenue, 0));
-  readonly groups = computed(() =>
-    groupedOrders(
-      this.orders(),
-      `${this.year()}-${String(this.month()).padStart(2, '0')}`,
-      this.group(),
-    ),
-  );
+  readonly total = computed(() => this.rows().reduce((sum, row) => sum + row.revenue, 0));
   ngOnInit(): void {
     void this.load();
   }
   async load(): Promise<void> {
+    const version = ++this.requestVersion;
     this.loading.set(true);
     this.error.set('');
     try {
-      const [orders, invoices] = await Promise.all([
-        firstValueFrom(this.api.list()),
-        firstValueFrom(this.invoiceApi.list()),
-      ]);
-      this.orders.set(orders);
-      this.invoices.set(invoices);
-    } catch (e) {
-      this.error.set(errorMessage(e));
+      const report = await firstValueFrom(
+        this.api.get<Report>('/statistics', {
+          year: this.year(),
+          month: this.month(),
+          group: this.group().toUpperCase(),
+        }),
+      );
+      if (version !== this.requestVersion) return;
+      this.rows.set(report.months);
+      this.groups.set(report.groups);
+    } catch (error) {
+      if (version === this.requestVersion) this.error.set(errorMessage(error));
     } finally {
-      this.loading.set(false);
+      if (version === this.requestVersion) this.loading.set(false);
     }
   }
   applyYear(): void {
-    if (this.yearControl.valid) this.year.set(this.yearControl.value);
-    else this.yearControl.markAsTouched();
+    if (this.yearControl.valid) {
+      this.year.set(this.yearControl.value);
+      void this.load();
+    } else this.yearControl.markAsTouched();
   }
   setMonth(event: Event): void {
     this.month.set(Number((event.target as HTMLSelectElement).value));
+    void this.load();
   }
   setGroup(event: Event): void {
     this.group.set(
       (event.target as HTMLSelectElement).value === 'employee' ? 'employee' : 'customer',
     );
+    void this.load();
   }
 }

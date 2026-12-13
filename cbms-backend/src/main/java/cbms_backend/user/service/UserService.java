@@ -18,6 +18,8 @@ public interface UserService {
     ApiResponse<Void> enableUser(UUID id);
     ApiResponse<GetUserResponse> getUser(UUID id);
     ApiResponse<List<GetUserResponse>> getAllUsers();
+    ApiResponse<List<GetUserResponse>> getAssignableUsers();
+    ApiResponse<List<RoleResponse>> getRoleOptions();
     ApiResponse<Set<RoleResponse>> getRolesByUserId(UUID userId);
     ApiResponse<GetUserResponse> assignRolesToUser(UUID id, AssignRolesRequest request);
     ApiResponse<GetUserResponse> assignRoleToUser(UUID userId, UUID roleId);

@@ -25,7 +25,7 @@ describe('public lookup HTTP contract', () => {
   });
   it('sends phone only in JSON body and preserves backend pagination', async () => {
     const response = firstValueFrom(api.lookup('0000000000', 2));
-    const request = http.expectOne(`${base}/public/orders/lookup?page=2&size=20`);
+    const request = http.expectOne(`${base}/public/orders/lookup/page?page=2&size=20`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ phone: '0000000000' });
     expect(request.request.urlWithParams).not.toContain('0000000000');
@@ -63,7 +63,7 @@ describe('public lookup HTTP contract', () => {
     const lookup = firstValueFrom(api.lookup('0000000000', 0));
     const assertion = expect(lookup).rejects.toMatchObject({ status: 503 });
     http
-      .expectOne(`${base}/public/orders/lookup?page=0&size=20`)
+      .expectOne(`${base}/public/orders/lookup/page?page=0&size=20`)
       .flush({ message: 'unavailable' }, { status: 503, statusText: 'Unavailable' });
     await assertion;
   });

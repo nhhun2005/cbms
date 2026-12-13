@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Entity
@@ -24,5 +25,5 @@ public class InvoiceRequest {
     private Order order;
 
     @Column(name = "requested_at", nullable = false, updatable = false)
-    private Instant requestedAt = Instant.now();
+    private Instant requestedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 }

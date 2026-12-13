@@ -24,14 +24,34 @@ export class StockPage implements OnInit {
   readonly suppliers = signal<Supplier[]>([]);
   readonly orders = signal<Order[]>([]);
   readonly movements = signal<Movement[]>([]);
+  readonly selectedMovement = signal<Movement | null>(null);
+  readonly movementDetailLoading = signal(false);
+  readonly movementDetailError = signal('');
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly success = signal('');
+  readonly canManage = computed(
+    () => this.session.managesOrders() && this.session.has('WRITE_INVENTORY'),
+  );
+  readonly canSeeSuppliers = computed(() => this.session.can('suppliers'));
+  readonly canReceive = computed(() => this.canManage() && this.canSeeSuppliers());
+  readonly canIssue = computed(
+    () =>
+      (this.canManage() || this.session.isSewer()) &&
+      this.session.has('WRITE_INVENTORY') &&
+      this.session.has('READ_ORDERS'),
+  );
   readonly mode = signal<'IN' | 'OUT'>('IN');
   readonly page = signal(0);
   readonly activeOrders = computed(() =>
-    this.orders().filter((o) => o.status !== 'COMPLETED' && o.status !== 'CANCELED'),
+    this.orders().filter(
+      (o) =>
+        o.status !== 'COMPLETED' &&
+        o.status !== 'CANCELED' &&
+        (this.canManage() ||
+          o.assignments.some((a) => a.role === 'SEWER' && a.userId === this.session.user()?.id)),
+    ),
   );
   readonly visible = computed(() =>
     this.movements().slice(this.page() * 20, (this.page() + 1) * 20),
@@ -50,6 +70,7 @@ export class StockPage implements OnInit {
     to: new FormControl('', { nonNullable: true }),
   });
   ngOnInit(): void {
+    if (!this.canReceive()) this.mode.set('OUT');
     void this.load();
   }
   async load(): Promise<void> {
@@ -58,10 +79,10 @@ export class StockPage implements OnInit {
     try {
       const [materials, suppliers, orders] = await Promise.all([
         firstValueFrom(this.api.materials()),
-        firstValueFrom(this.api.suppliers()),
-        firstValueFrom(
-          this.orderApi.list(this.session.can('orders') ? {} : { userId: this.session.user()?.id }),
-        ),
+        this.canSeeSuppliers() ? firstValueFrom(this.api.suppliers()) : Promise.resolve([]),
+        this.session.has('READ_ORDERS')
+          ? firstValueFrom(this.orderApi.list())
+          : Promise.resolve([]),
       ]);
       this.materials.set(materials);
       this.suppliers.set(suppliers);
@@ -90,7 +111,7 @@ export class StockPage implements OnInit {
             materialId: f.materialId,
             supplierId: f.supplierId,
             from: f.from ? new Date(`${f.from}T00:00:00+07:00`).toISOString() : undefined,
-            to: f.to ? new Date(`${f.to}T23:59:59.999+07:00`).toISOString() : undefined,
+            to: f.to ? `${f.to}T23:59:59.999999+07:00` : undefined,
           }),
         ),
       );
@@ -102,7 +123,7 @@ export class StockPage implements OnInit {
     }
   }
   async submit(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || (this.mode() === 'IN' ? !this.canReceive() : !this.canIssue())) return;
     const v = this.form.getRawValue();
     if (this.form.invalid || !(this.mode() === 'IN' ? v.supplierId : v.orderId)) {
       this.form.markAllAsTouched();
@@ -143,7 +164,21 @@ export class StockPage implements OnInit {
       this.busy.set(false);
     }
   }
+  async showMovement(id: string): Promise<void> {
+    if (this.movementDetailLoading()) return;
+    this.selectedMovement.set(null);
+    this.movementDetailLoading.set(true);
+    this.movementDetailError.set('');
+    try {
+      this.selectedMovement.set(await firstValueFrom(this.api.movement(id)));
+    } catch (error) {
+      this.movementDetailError.set(errorMessage(error));
+    } finally {
+      this.movementDetailLoading.set(false);
+    }
+  }
   canDelete(m: Movement): boolean {
+    if (!this.canManage() || m.type === 'ADJUSTMENT' || m.voidedAt) return false;
     if (
       m.type === 'IN' &&
       !this.materials().some(
@@ -163,7 +198,7 @@ export class StockPage implements OnInit {
       this.busy() ||
       !this.canDelete(m) ||
       !(await this.confirm.ask(
-        'Xóa biến động kho?',
+        'Đảo giao dịch kho?',
         'Thao tác này đảo lại ảnh hưởng số lượng của giao dịch. Kiểm tra đúng giao dịch cần sửa sai.',
         true,
       ))
@@ -173,7 +208,7 @@ export class StockPage implements OnInit {
     this.error.set('');
     try {
       await firstValueFrom(this.api.deleteMovement(m.id));
-      this.success.set('Đã xóa biến động kho.');
+      this.success.set('Đã đảo giao dịch kho.');
       await this.load();
     } catch (e) {
       this.error.set(errorMessage(e));

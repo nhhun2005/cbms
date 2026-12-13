@@ -1,6 +1,7 @@
 package cbms_backend.order.controller;
 
 import cbms_backend.core.exception.CannotDeleteOrderException;
+import cbms_backend.SrsTestStaff;
 import cbms_backend.core.exception.GlobalExceptionHandler;
 import cbms_backend.core.exception.OrderNotExistsException;
 import cbms_backend.core.util.ApiResponse;
@@ -75,7 +76,7 @@ class OrderControllerTest {
         when(orderService.createOrder(any(CreateOrderRequest.class)))
                 .thenReturn(ApiResponse.success(response, "Order created successfully"));
 
-        mockMvc.perform(post("/api/v1/orders")
+        mockMvc.perform(post("/api/v1/orders").principal(SrsTestStaff.staff(creatorId, "Chủ tiệm").authentication())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -119,7 +120,7 @@ class OrderControllerTest {
         when(orderService.getOrderById(orderId))
                 .thenReturn(ApiResponse.success(response, "Order retrieved successfully"));
 
-        mockMvc.perform(get("/api/v1/orders/{id}", orderId))
+        mockMvc.perform(get("/api/v1/orders/{id}", orderId).principal(SrsTestStaff.owner().authentication()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(orderId.toString()));
     }
@@ -131,7 +132,7 @@ class OrderControllerTest {
         when(orderService.getOrderById(orderId))
                 .thenThrow(new OrderNotExistsException("Order does not exist"));
 
-        mockMvc.perform(get("/api/v1/orders/{id}", orderId))
+        mockMvc.perform(get("/api/v1/orders/{id}", orderId).principal(SrsTestStaff.owner().authentication()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Order does not exist"));
     }
@@ -142,10 +143,10 @@ class OrderControllerTest {
         UUID orderId = UUID.randomUUID();
         OrderResponse response = new OrderResponse(orderId, null, null, OrderStatus.SEWING, Instant.now(), List.of(), List.of());
 
-        when(orderService.updateOrderStatus(eq(orderId), any(UpdateOrderStatusRequest.class)))
+        when(orderService.updateOrderStatus(eq(orderId), any(UpdateOrderStatusRequest.class), any()))
                 .thenReturn(ApiResponse.success(response, "Order status updated successfully"));
 
-        mockMvc.perform(patch("/api/v1/orders/{id}/status", orderId)
+        mockMvc.perform(patch("/api/v1/orders/{id}/status", orderId).principal(SrsTestStaff.owner().authentication())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

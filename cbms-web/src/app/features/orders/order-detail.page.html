@@ -28,15 +28,27 @@
       <app-status-badge [status]="o.status" />
     </div>
     <div class="form-grid">
-      <p><strong>Khách hàng</strong><br />{{ o.customer?.name }} · {{ o.customer?.phone }}</p>
-      <p><strong>Ngày tạo</strong><br />{{ o.createdAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
-      <p class="full">
-        <strong>Địa chỉ lắp đặt</strong><br />{{ o.customerAddress?.address ?? 'Chưa có địa chỉ' }}
+      <p>
+        <strong>Khách hàng</strong><br />{{ o.customer?.name }}
+        @if (o.customer?.phone) {
+          · {{ o.customer?.phone }}
+        }
       </p>
+      <p><strong>Ngày tạo</strong><br />{{ o.createdAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
+      @if (!employee || o.customerAddress) {
+        <p class="full">
+          <strong>Địa chỉ lắp đặt</strong><br />{{
+            o.customerAddress?.address ?? 'Chưa có địa chỉ'
+          }}
+        </p>
+      }
     </div>
-    @if (employee) {
-      <div class="notice">Google Maps · Sắp ra mắt</div>
-    } @else if (changeAddress(o)) {
+    @if (o.status === 'COMPLETED' && canOpenInvoice()) {
+      <a class="button secondary" routerLink="/manage/invoices" [queryParams]="{ orderId: o.id }">
+        {{ session.has('WRITE_INVOICES') ? 'Lập hoặc xem hóa đơn' : 'Xem hóa đơn' }}
+      </a>
+    }
+    @if (canManage() && changeAddress(o)) {
       <div class="actions">
         <label for="detail-address">Đổi địa chỉ</label
         ><select
@@ -65,7 +77,7 @@
     <section class="card">
       <div class="page-header">
         <h2>Hạng mục rèm</h2>
-        @if (!employee && canEdit(o)) {
+        @if (canManage() && canEdit(o)) {
           <button class="secondary" (click)="editCurtain()" [disabled]="busy()">Thêm rèm</button>
         }
       </div>
@@ -75,7 +87,7 @@
             <tr>
               <th>Hạng mục</th>
               <th>Kích thước (m)</th>
-              @if (!employee && canEdit(o)) {
+              @if (canManage() && canEdit(o)) {
                 <th>Thao tác</th>
               }
             </tr>
@@ -85,7 +97,7 @@
               <tr>
                 <td>Rèm {{ i + 1 }}</td>
                 <td>{{ c.width | number: '1.0-3' }} × {{ c.height | number: '1.0-3' }}</td>
-                @if (!employee && canEdit(o)) {
+                @if (canManage() && canEdit(o)) {
                   <td>
                     <div class="actions">
                       <button class="secondary" (click)="editCurtain(c)" [disabled]="busy()">
@@ -105,7 +117,7 @@
           </tbody>
         </table>
       </div>
-      @if (curtainOpen() && !employee && canEdit(o)) {
+      @if (curtainOpen() && canManage() && canEdit(o)) {
         <form [formGroup]="curtainForm" (ngSubmit)="saveCurtain()" style="margin-top: 24px">
           <h3>{{ editingCurtain() ? 'Sửa rèm' : 'Thêm rèm' }}</h3>
           <div class="form-grid">
@@ -138,12 +150,12 @@
         @if (transition(); as next) {
           <button (click)="status(next)" [disabled]="busy()">{{ labels[o.status] }}</button>
         }
-        @if (!employee && o.status === 'ORDERED') {
+        @if (canManage() && o.status === 'ORDERED') {
           <button class="danger" (click)="status('CANCELED')" [disabled]="busy()">
             Hủy đơn hàng
           </button>
         }
-        @if (!employee && deletable()) {
+        @if (canManage() && deletable()) {
           <button class="ghost" (click)="deleteOrder()" [disabled]="busy()">Xóa đơn hàng</button>
         }
       </div>
@@ -159,21 +171,21 @@
             a.role === 'CREATOR' ? 'Người tạo đơn' : a.role === 'SEWER' ? 'Thợ may' : 'Thợ lắp đặt'
           }}
         </p>
-        @if (!employee && a.role !== 'CREATOR') {
+        @if (canManage() && a.role !== 'CREATOR') {
           <button class="secondary" (click)="removeAssignment(a.id)" [disabled]="busy()">
             Gỡ phân công
           </button>
         }
       </div>
     }
-    @if (!employee) {
+    @if (canAssign()) {
       <form [formGroup]="assignment" (ngSubmit)="assign()" style="margin-top: 24px">
         <div class="form-grid">
           <div class="field">
             <label for="assign-user">Nhân viên đang làm việc</label
             ><select id="assign-user" formControlName="userId">
               <option value="">Chọn nhân viên</option>
-              @for (u of users(); track u.id) {
+              @for (u of eligibleUsers(); track u.id) {
                 <option [value]="u.id">{{ u.name }} · {{ u.phone }}</option>
               }
             </select>
@@ -183,7 +195,11 @@
           </div>
           <div class="field">
             <label for="assign-role">Công việc</label
-            ><select id="assign-role" formControlName="role">
+            ><select
+              id="assign-role"
+              formControlName="role"
+              (change)="assignment.controls.userId.setValue('')"
+            >
               <option value="SEWER">May rèm</option>
               <option value="INSTALLER">Lắp đặt</option>
             </select>

@@ -1,6 +1,7 @@
 package cbms_backend.order.service;
 
 import cbms_backend.core.exception.*;
+import cbms_backend.auth.service.StaffAccess;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.customer.entity.CustomerAddress;
 import cbms_backend.customer.entity.CustomerInformation;
@@ -28,9 +29,11 @@ import cbms_backend.user.entity.UserStatus;
 import cbms_backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -120,14 +123,44 @@ public class OrderServiceImplement implements OrderService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<List<OrderResponse>> getAssignedOrders(OrderStatus status, UUID customerId, StaffAccess staff) {
+        var roles = staff.workRoles();
+        if (roles.isEmpty()) return ApiResponse.success(List.of());
+        return ApiResponse.success(orderRepository.findAssignedOrders(staff.id(), roles, status, customerId).stream()
+                .map(order -> OrderResponse.forWorker(order, staff)).toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<OrderResponse> getAssignedOrder(UUID id, StaffAccess staff) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
+        if (staff.workRoles().stream().noneMatch(role -> order.isAssigned(staff.id(), role))) {
+            throw new AccessDeniedException("Bạn chưa được phân công đơn hàng này.");
+        }
+        return ApiResponse.success(OrderResponse.forWorker(order, staff));
+    }
+
+    @Override
     @Transactional
-    public ApiResponse<OrderResponse> updateOrderStatus(UUID id, UpdateOrderStatusRequest request) {
+    public ApiResponse<OrderResponse> updateOrderStatus(UUID id, UpdateOrderStatusRequest request, StaffAccess staff) {
         Order order = orderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
         OrderStatus current = order.getStatus();
         OrderStatus next = request.status();
         if (next == null) {
             throw new IllegalArgumentException("Order status must not be null");
+        }
+        if (!staff.managesOrders()) {
+            AssignmentRole role = switch (next) {
+                case SEWING, SEWN -> AssignmentRole.SEWER;
+                case INSTALLING, COMPLETED -> AssignmentRole.INSTALLER;
+                default -> null;
+            };
+            if (role == null || !staff.workRoles().contains(role) || !order.isAssigned(staff.id(), role)) {
+                throw new AccessDeniedException("Bạn không được phân công thực hiện bước này.");
+            }
         }
         // Repeated cancellation is safe and must never refund inventory twice.
         if (current == OrderStatus.CANCELED && next == OrderStatus.CANCELED) {
@@ -148,27 +181,28 @@ public class OrderServiceImplement implements OrderService {
         }
         order.setStatus(next);
         Order saved = orderRepository.save(order);
-        return ApiResponse.success(OrderResponse.fromEntity(saved), "Order status updated successfully");
+        return ApiResponse.success(staff.managesOrders() ? OrderResponse.fromEntity(saved) : OrderResponse.forWorker(saved, staff),
+                "Order status updated successfully");
     }
 
     private void restoreCanceledOrderStock(Order order) {
         // Keep the original OUT history and append compensating IN movements.
         // Lock materials in a stable order to avoid deadlocks across cancellations.
-        var totals = new java.util.TreeMap<UUID, Double>();
-        for (StockMovement movement : stockMovementRepository.findByOrderIdAndType(
+        var totals = new java.util.TreeMap<UUID, BigDecimal>();
+        for (StockMovement movement : stockMovementRepository.findByOrderIdAndTypeAndVoidedAtIsNull(
                 order.getId(), StockMovementType.OUT)) {
-            totals.merge(movement.getMaterial().getId(), movement.getQuantity(), Double::sum);
+            totals.merge(movement.getMaterial().getId(), BigDecimal.valueOf(movement.getQuantity()), BigDecimal::add);
         }
         for (var entry : totals.entrySet()) {
             Material material = materialRepository.findByIdForUpdate(entry.getKey())
                     .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
-            material.setQuantity(material.getQuantity() + entry.getValue());
+            material.setQuantity(BigDecimal.valueOf(material.getQuantity()).add(entry.getValue()).doubleValue());
             materialRepository.save(material);
             StockMovement returned = new StockMovement();
             returned.setMaterial(material);
             returned.setOrder(order);
             returned.setType(StockMovementType.IN);
-            returned.setQuantity(entry.getValue());
+            returned.setQuantity(entry.getValue().doubleValue());
             stockMovementRepository.save(returned);
         }
     }
@@ -176,11 +210,11 @@ public class OrderServiceImplement implements OrderService {
     @Override
     @Transactional
     public ApiResponse<OrderResponse> updateOrderAddress(UUID id, UpdateOrderAddressRequest request) {
-        Order order = orderRepository.findById(id)
+        Order order = orderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
 
-        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELED) {
-            throw new IllegalArgumentException("Cannot update address of a completed or canceled order");
+        if (order.getStatus() == OrderStatus.COMPLETED) {
+            throw new IllegalArgumentException("Cannot update address of a completed order");
         }
 
         CustomerAddress address = customerAddressRepository.findById(request.customerAddressId())
@@ -200,24 +234,35 @@ public class OrderServiceImplement implements OrderService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<Boolean> getDeletionEligibility(UUID id) {
+        Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
+        return ApiResponse.success(deletionBlocker(order) == null);
+    }
+
+    @Override
     @Transactional
     public ApiResponse<Void> deleteOrder(UUID id) {
-        Order order = orderRepository.findById(id)
+        Order order = orderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
 
-        if (order.getStatus() != OrderStatus.ORDERED) {
-            throw new CannotDeleteOrderException("Cannot delete order because its status is not ORDERED");
-        }
-
-        if (stockMovementRepository.existsByOrderId(id)) {
-            throw new CannotDeleteOrderException("Cannot delete order because stock movements are associated with it");
-        }
-
-        if (invoiceRepository.existsByOrderId(id)) {
-            throw new CannotDeleteOrderException("Cannot delete order because an invoice has already been issued for it");
-        }
+        String blocker = deletionBlocker(order);
+        if (blocker != null) throw new CannotDeleteOrderException(blocker);
 
         orderRepository.delete(order);
         return ApiResponse.success("Order deleted successfully");
+    }
+
+    private String deletionBlocker(Order order) {
+        if (order.getStatus() != OrderStatus.ORDERED) {
+            return "Cannot delete order because its status is not ORDERED";
+        }
+        if (stockMovementRepository.existsByOrderId(order.getId())) {
+            return "Cannot delete order because stock movements are associated with it";
+        }
+        if (invoiceRepository.existsByOrderId(order.getId())) {
+            return "Cannot delete order because an invoice has already been issued for it";
+        }
+        return null;
     }
 }

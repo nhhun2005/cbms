@@ -122,11 +122,7 @@
       <button class="secondary" (click)="search(page() - 1)" [disabled]="page() === 0 || loading()">
         Trước</button
       ><span>Trang {{ page() + 1 }}</span
-      ><button
-        class="secondary"
-        (click)="search(page() + 1)"
-        [disabled]="orders().length < 20 || loading()"
-      >
+      ><button class="secondary" (click)="search(page() + 1)" [disabled]="!hasNext() || loading()">
         Sau
       </button>
     </div>

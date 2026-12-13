@@ -6,6 +6,8 @@ import cbms_backend.core.exception.OrderAssignmentNotExistsException;
 import cbms_backend.core.exception.OrderNotExistsException;
 import cbms_backend.core.exception.UserNotExistsException;
 import cbms_backend.core.util.ApiResponse;
+import cbms_backend.auth.service.StaffAccess;
+import cbms_backend.user.entity.Role;
 import cbms_backend.order.dto.assignment.CreateAssignmentRequest;
 import cbms_backend.order.dto.get_order.OrderAssignmentResponse;
 import cbms_backend.order.entity.AssignmentRole;
@@ -39,7 +41,7 @@ public class OrderAssignmentServiceImplement implements OrderAssignmentService {
             throw new CannotModifyCreatorAssignmentException("Cannot manually assign or add a CREATOR role");
         }
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
 
         User user = userRepository.findById(request.userId())
@@ -47,6 +49,11 @@ public class OrderAssignmentServiceImplement implements OrderAssignmentService {
 
         if (user.getStatus() != UserStatus.WORKING) {
             throw new IllegalArgumentException("User is not currently working");
+        }
+
+        var requiredKind = request.role() == AssignmentRole.SEWER ? StaffAccess.Kind.SEWER : StaffAccess.Kind.INSTALLER;
+        if (!StaffAccess.kinds(user.getRoles().stream().map(Role::getName).toList()).contains(requiredKind)) {
+            throw new IllegalArgumentException("Vai trò nhân viên không phù hợp với công việc được giao.");
         }
 
         if (orderAssignmentRepository.existsByOrderIdAndUserIdAndRole(orderId, request.userId(), request.role())) {
@@ -66,6 +73,8 @@ public class OrderAssignmentServiceImplement implements OrderAssignmentService {
     @Override
     @Transactional
     public ApiResponse<Void> deleteAssignment(UUID orderId, UUID assignmentId) {
+        orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
         OrderAssignment assignment = orderAssignmentRepository.findByIdAndOrderId(assignmentId, orderId)
                 .orElseThrow(() -> new OrderAssignmentNotExistsException("Order assignment does not exist in this order"));
 

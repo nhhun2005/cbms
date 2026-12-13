@@ -7,6 +7,10 @@ import cbms_backend.core.util.ApiResponse;
 import cbms_backend.material.dto.create_material.CreateMaterialRequest;
 import cbms_backend.material.dto.get_material.MaterialResponse;
 import cbms_backend.material.dto.update_material.UpdateMaterialRequest;
+import cbms_backend.material.dto.update_material.CorrectStockRequest;
+import cbms_backend.material.entity.StockMovement;
+import cbms_backend.material.entity.StockMovementType;
+import java.math.BigDecimal;
 import cbms_backend.material.entity.Material;
 import cbms_backend.material.repository.MaterialRepository;
 import cbms_backend.material.repository.StockMovementRepository;
@@ -47,7 +51,7 @@ public class MaterialServiceImplement implements MaterialService {
     @Override
     @Transactional
     public ApiResponse<MaterialResponse> updateMaterial(UUID id, UpdateMaterialRequest request) {
-        Material material = materialRepository.findById(id)
+        Material material = materialRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
 
         String name = request.name().trim();
@@ -58,8 +62,8 @@ public class MaterialServiceImplement implements MaterialService {
         material.setName(name);
         material.setUnit(request.unit().trim());
         material.setDescription(cleanString(request.description()));
-        if (request.quantity() != null) {
-            material.setQuantity(request.quantity());
+        if (request.quantity() != null && !request.quantity().equals(material.getQuantity())) {
+            throw new IllegalArgumentException("Dùng chức năng sửa sai tồn để điều chỉnh số lượng.");
         }
         if (request.price() != null) {
             material.setPrice(request.price());
@@ -68,6 +72,28 @@ public class MaterialServiceImplement implements MaterialService {
 
         Material updated = materialRepository.save(material);
         return ApiResponse.success(MaterialResponse.fromEntity(updated), "Material updated successfully");
+    }
+
+    @Override
+    @Transactional
+    public ApiResponse<MaterialResponse> correctStock(UUID id, CorrectStockRequest request, UUID staffId) {
+        if (request.quantity() == null || !Double.isFinite(request.quantity()) || request.quantity() < 0) {
+            throw new IllegalArgumentException("Số lượng tồn phải là số hữu hạn không âm.");
+        }
+        Material material = materialRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
+        var delta = BigDecimal.valueOf(request.quantity()).subtract(BigDecimal.valueOf(material.getQuantity()));
+        if (delta.signum() != 0) {
+            material.setQuantity(request.quantity());
+            var movement = new StockMovement();
+            movement.setMaterial(material);
+            movement.setType(StockMovementType.ADJUSTMENT);
+            movement.setQuantity(delta.doubleValue());
+            movement.setReason(request.reason().strip());
+            movement.setCorrectedBy(staffId);
+            stockMovementRepository.save(movement);
+        }
+        return ApiResponse.success(MaterialResponse.fromEntity(material), "Đã điều chỉnh tồn kho.");
     }
 
     @Override

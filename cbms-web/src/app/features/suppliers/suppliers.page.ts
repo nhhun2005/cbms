@@ -1,3 +1,4 @@
+import { SessionService } from '../auth/session.service';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -15,7 +16,7 @@ import { nonBlank } from '../../shared/validators';
         <h1>Nhà cung cấp</h1>
         <p>Thông tin và liên hệ nhà cung cấp vật tư</p>
       </div>
-      <button (click)="edit()" [disabled]="busy()">Thêm nhà cung cấp</button>
+      <button (click)="edit()" [disabled]="!canWrite() || busy()">Thêm nhà cung cấp</button>
     </header>
     @if (error()) {
       <p class="notice error" role="alert">
@@ -77,11 +78,17 @@ import { nonBlank } from '../../shared/validators';
                   <td>{{ s.contact }}</td>
                   <td>
                     <div class="actions">
-                      <button class="secondary" (click)="edit(s)" [disabled]="busy()">Sửa</button
+                      <button class="secondary" (click)="selectedSupplier.set(s)">Chi tiết</button>
+                      <button
+                        class="secondary"
+                        (click)="edit(s)"
+                        [disabled]="!canWrite() || busy()"
+                      >
+                        Sửa</button
                       ><button
                         class="ghost"
                         (click)="remove(s)"
-                        [disabled]="busy() || usedSupplierIds().has(s.id)"
+                        [disabled]="!canWrite() || busy() || usedSupplierIds().has(s.id)"
                         [title]="
                           usedSupplierIds().has(s.id)
                             ? 'Nhà cung cấp đã có giao dịch'
@@ -101,9 +108,23 @@ import { nonBlank } from '../../shared/validators';
           <p class="empty">Không có nhà cung cấp phù hợp.</p>
         }
       }
-    </section>`,
+    </section>
+    @if (selectedSupplier(); as supplier) {
+      <section class="card">
+        <div class="page-header">
+          <h2>{{ supplier.name }}</h2>
+          <button class="secondary" (click)="selectedSupplier.set(null)">Đóng</button>
+        </div>
+        <p>
+          Mã nhà cung cấp <code>{{ supplier.id }}</code>
+        </p>
+        <p>Liên hệ {{ supplier.contact }}</p>
+      </section>
+    }`,
 })
 export class SuppliersPage implements OnInit {
+  readonly canWrite = () => this.session.has('WRITE_SUPPLIERS');
+  private readonly session = inject(SessionService);
   private readonly api = inject(InventoryApi);
   private readonly confirm = inject(ConfirmationService);
   readonly suppliers = signal<Supplier[]>([]);
@@ -114,6 +135,7 @@ export class SuppliersPage implements OnInit {
   readonly success = signal('');
   readonly opened = signal(false);
   readonly editing = signal<string | null>(null);
+  readonly selectedSupplier = signal<Supplier | null>(null);
   readonly query = signal('');
   readonly filtered = computed(() =>
     this.suppliers().filter((s) =>
@@ -148,7 +170,7 @@ export class SuppliersPage implements OnInit {
     try {
       const [suppliers, movements] = await Promise.all([
         firstValueFrom(this.api.suppliers()),
-        firstValueFrom(this.api.history()),
+        this.session.can('inventory') ? firstValueFrom(this.api.history()) : Promise.resolve([]),
       ]);
       this.suppliers.set(suppliers);
       this.usedSupplierIds.set(

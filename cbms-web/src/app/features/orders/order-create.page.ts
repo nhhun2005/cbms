@@ -79,7 +79,6 @@ export class OrderCreatePage implements OnInit {
         this.api.create({
           customerId: value.customerId,
           customerAddressId: value.customerAddressId,
-          creatorUserId: this.session.user()!.id,
           curtains: value.curtains.map((c) => ({ width: c.width!, height: c.height! })),
         }),
       );

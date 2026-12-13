@@ -12,8 +12,6 @@ import cbms_backend.invoice.dto.InvoiceResponse;
 import cbms_backend.invoice.dto.UpdateInvoiceRequest;
 import cbms_backend.invoice.entity.Invoice;
 import cbms_backend.invoice.repository.InvoiceRepository;
-import cbms_backend.invoice.request.InvoiceRequest;
-import cbms_backend.invoice.request.InvoiceRequestRepository;
 import cbms_backend.material.entity.Material;
 import cbms_backend.material.entity.StockMovement;
 import cbms_backend.material.entity.StockMovementType;
@@ -29,6 +27,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,9 +41,6 @@ class InvoiceServiceImplementTest {
 
     @Mock
     private InvoiceRepository invoiceRepository;
-
-    @Mock
-    private InvoiceRequestRepository invoiceRequestRepository;
 
     @Mock
     private OrderRepository orderRepository;
@@ -107,7 +103,6 @@ class InvoiceServiceImplementTest {
     void createInvoice_shouldSucceed() {
         when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
-        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1, sm2));
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -141,7 +136,6 @@ class InvoiceServiceImplementTest {
     void createInvoice_shouldDefaultDiscountToZero() {
         when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
-        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1));
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -189,7 +183,6 @@ class InvoiceServiceImplementTest {
     void createInvoice_shouldThrow_whenDiscountInvalid() {
         when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
-        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1));
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -206,7 +199,6 @@ class InvoiceServiceImplementTest {
     void createCustomPriceInvoice_shouldSucceed() {
         when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
-        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1, sm2)); // subtotal = 900,000, gross = 990,000
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -236,7 +228,6 @@ class InvoiceServiceImplementTest {
     void createCustomPriceInvoice_shouldThrow_whenCustomPriceInvalid() {
         when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(false);
-        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.of(new InvoiceRequest()));
         when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(sm1)); // subtotal = 500,000, gross = 550,000
         when(taxConfig.getTaxRate()).thenReturn(0.10);
@@ -317,66 +308,60 @@ class InvoiceServiceImplementTest {
     }
 
     @Test
-    @DisplayName("updateInvoice with standard discount should recalculate amounts properly")
-    void updateInvoice_withStandardDiscount_shouldSucceed() {
-        UUID invoiceId = UUID.randomUUID();
-        Invoice existingInvoice = new Invoice();
-        existingInvoice.setId(invoiceId);
-        existingInvoice.setOrder(order);
-        existingInvoice.setCustomer(customer);
-        existingInvoice.setSubtotal(500000.0);
-        existingInvoice.setTaxRate(0.10);
-        existingInvoice.setDiscount(0.0);
-        existingInvoice.setTotal(550000.0);
+    void updateInvoiceDiscount_preservesIssueDateAndPricingSnapshot() {
+        Instant issuedAt = Instant.parse("2026-11-05T09:00:00Z");
+        Invoice existingInvoice = issuedInvoice(issuedAt);
 
-        when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(existingInvoice));
-        when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
-                .thenReturn(List.of(sm1, sm2)); // subtotal = 900,000, gross = 990,000
-        when(taxConfig.getTaxRate()).thenReturn(0.10);
+        when(invoiceRepository.findById(existingInvoice.getId())).thenReturn(Optional.of(existingInvoice));
+        lenient().when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
+                .thenReturn(List.of(sm1, sm2));
+        lenient().when(taxConfig.getTaxRate()).thenReturn(0.08);
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
 
-        UpdateInvoiceRequest request = new UpdateInvoiceRequest(20.0, null);
-        ApiResponse<InvoiceResponse> response = invoiceService.updateInvoice(invoiceId, request);
+        InvoiceResponse data = invoiceService.updateInvoice(existingInvoice.getId(),
+                new UpdateInvoiceRequest(20.0, null)).getData();
 
-        assertNotNull(response);
-        assertEquals("Invoice updated successfully", response.getMessage());
-
-        InvoiceResponse data = response.getData();
-        assertEquals(900000.0, data.subtotal());
-        assertEquals(0.10, data.taxRate());
-        assertEquals(20.0, data.discount());
-        // gross = 990,000, 20% discount => 792,000
-        assertEquals(792000.0, data.total());
+        assertAll(
+                () -> assertEquals(issuedAt, data.issuedAt()),
+                () -> assertEquals(500000.0, data.subtotal()),
+                () -> assertEquals(0.10, data.taxRate()),
+                () -> assertEquals(20.0, data.discount()),
+                () -> assertEquals(440000.0, data.total()));
     }
 
     @Test
-    @DisplayName("updateInvoice with custom price should recalculate discount percentage and set total to custom price")
-    void updateInvoice_withCustomPrice_shouldSucceed() {
-        UUID invoiceId = UUID.randomUUID();
-        Invoice existingInvoice = new Invoice();
-        existingInvoice.setId(invoiceId);
-        existingInvoice.setOrder(order);
-        existingInvoice.setCustomer(customer);
-        existingInvoice.setSubtotal(500000.0);
-        existingInvoice.setTaxRate(0.10);
-        existingInvoice.setDiscount(0.0);
-        existingInvoice.setTotal(550000.0);
+    void updateInvoiceCustomPrice_usesIssuedGrossAmount() {
+        Instant issuedAt = Instant.parse("2026-11-05T09:00:00Z");
+        Invoice existingInvoice = issuedInvoice(issuedAt);
 
-        when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(existingInvoice));
-        when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
-                .thenReturn(List.of(sm1, sm2)); // subtotal = 900,000, gross = 990,000
-        when(taxConfig.getTaxRate()).thenReturn(0.10);
+        when(invoiceRepository.findById(existingInvoice.getId())).thenReturn(Optional.of(existingInvoice));
+        lenient().when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
+                .thenReturn(List.of(sm1, sm2));
+        lenient().when(taxConfig.getTaxRate()).thenReturn(0.08);
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
 
-        // Custom price 891,000 => 10% discount
-        UpdateInvoiceRequest request = new UpdateInvoiceRequest(null, 891000.0);
-        ApiResponse<InvoiceResponse> response = invoiceService.updateInvoice(invoiceId, request);
+        InvoiceResponse data = invoiceService.updateInvoice(existingInvoice.getId(),
+                new UpdateInvoiceRequest(null, 495000.0)).getData();
 
-        assertNotNull(response);
-        InvoiceResponse data = response.getData();
-        assertEquals(900000.0, data.subtotal());
-        assertEquals(10.0, data.discount());
-        assertEquals(891000.0, data.total());
+        assertAll(
+                () -> assertEquals(issuedAt, data.issuedAt()),
+                () -> assertEquals(500000.0, data.subtotal()),
+                () -> assertEquals(0.10, data.taxRate()),
+                () -> assertEquals(10.0, data.discount()),
+                () -> assertEquals(495000.0, data.total()));
+    }
+
+    private Invoice issuedInvoice(Instant issuedAt) {
+        Invoice invoice = new Invoice();
+        invoice.setId(UUID.randomUUID());
+        invoice.setOrder(order);
+        invoice.setCustomer(customer);
+        invoice.setSubtotal(500000.0);
+        invoice.setTaxRate(0.10);
+        invoice.setDiscount(0.0);
+        invoice.setTotal(550000.0);
+        invoice.setIssuedAt(issuedAt);
+        return invoice;
     }
 
     @Test
@@ -393,9 +378,6 @@ class InvoiceServiceImplementTest {
         existingInvoice.setTotal(550000.0);
 
         when(invoiceRepository.findByOrderId(order.getId())).thenReturn(Optional.of(existingInvoice));
-        when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
-                .thenReturn(List.of(sm1)); // subtotal = 500,000, gross = 550,000
-        when(taxConfig.getTaxRate()).thenReturn(0.10);
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
 
         UpdateInvoiceRequest request = new UpdateInvoiceRequest(10.0, null);
@@ -424,19 +406,11 @@ class InvoiceServiceImplementTest {
     @Test
     @DisplayName("updateInvoice should throw IllegalArgumentException when customPrice exceeds gross total")
     void updateInvoice_shouldThrow_whenCustomPriceExceedsGrossTotal() {
-        UUID invoiceId = UUID.randomUUID();
-        Invoice existingInvoice = new Invoice();
-        existingInvoice.setId(invoiceId);
-        existingInvoice.setOrder(order);
-        existingInvoice.setCustomer(customer);
-
-        when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(existingInvoice));
-        when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
-                .thenReturn(List.of(sm1)); // gross = 550,000
-        when(taxConfig.getTaxRate()).thenReturn(0.10);
+        Invoice existingInvoice = issuedInvoice(Instant.parse("2026-11-05T09:00:00Z"));
+        when(invoiceRepository.findById(existingInvoice.getId())).thenReturn(Optional.of(existingInvoice));
 
         UpdateInvoiceRequest request = new UpdateInvoiceRequest(null, 700000.0);
-        assertThrows(IllegalArgumentException.class, () -> invoiceService.updateInvoice(invoiceId, request));
+        assertThrows(IllegalArgumentException.class, () -> invoiceService.updateInvoice(existingInvoice.getId(), request));
     }
 
     @Test
@@ -476,21 +450,21 @@ class InvoiceServiceImplementTest {
                     () -> invoiceService.createCustomPriceInvoice(new CreateCustomPriceInvoiceRequest(order.getId(), 0.0)), status.name());
         }
         verify(invoiceRepository, never()).save(any());
-        verifyNoInteractions(invoiceRequestRepository, stockMovementRepository);
+        verifyNoInteractions(stockMovementRepository);
     }
 
     @Test
-    void issuance_shouldRequireCustomerRequest_forBothPricingModes() {
+    void issuance_allowsCompletedOrderWithoutCustomerRequest() {
         when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
-        when(invoiceRequestRepository.findByOrderId(order.getId())).thenReturn(Optional.empty());
-        IllegalArgumentException standard = assertThrows(IllegalArgumentException.class,
-                () -> invoiceService.createInvoice(new CreateInvoiceRequest(order.getId(), 0.0)));
-        IllegalArgumentException custom = assertThrows(IllegalArgumentException.class,
-                () -> invoiceService.createCustomPriceInvoice(new CreateCustomPriceInvoiceRequest(order.getId(), 0.0)));
-        assertTrue(standard.getMessage().contains("customer invoice request"));
-        assertTrue(custom.getMessage().contains("customer invoice request"));
-        verify(invoiceRepository, never()).save(any());
-        verifyNoInteractions(stockMovementRepository);
+        when(stockMovementRepository.findByOrderIdAndTypeWithMaterial(order.getId(), StockMovementType.OUT))
+                .thenReturn(List.of(sm1));
+        when(taxConfig.getTaxRate()).thenReturn(0.10);
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
+
+        InvoiceResponse issued = invoiceService.createInvoice(new CreateInvoiceRequest(order.getId(), 10.0)).getData();
+
+        assertEquals(order.getId(), issued.orderId());
+        assertEquals(495000.0, issued.total());
     }
 
     @Test
@@ -499,7 +473,7 @@ class InvoiceServiceImplementTest {
         when(invoiceRepository.existsByOrderId(order.getId())).thenReturn(true);
         assertThrows(InvoiceAlreadyExistsException.class,
                 () -> invoiceService.createCustomPriceInvoice(new CreateCustomPriceInvoiceRequest(order.getId(), 0.0)));
-        verifyNoInteractions(invoiceRequestRepository, stockMovementRepository);
+        verifyNoInteractions(stockMovementRepository);
         verify(invoiceRepository, never()).save(any());
     }
 

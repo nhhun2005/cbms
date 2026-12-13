@@ -36,7 +36,7 @@ describe('order creation integration', () => {
       vi.restoreAllMocks();
     }
   });
-  it('uses the real session identity, active customer address and all curtain items', async () => {
+  it('sends the active customer address and curtain items while leaving creator attribution to the API', async () => {
     page.form.controls.customerId.setValue(testCustomer.id);
     page.customerChanged();
     expect(page.addresses().map((a) => a.id)).toEqual(['address-test']);
@@ -49,7 +49,6 @@ describe('order creation integration', () => {
     expect(request.request.body).toEqual({
       customerId: testCustomer.id,
       customerAddressId: 'address-test',
-      creatorUserId: 'session-user',
       curtains: [
         { width: 2.4, height: 2.7 },
         { width: 1.8, height: 2.6 },

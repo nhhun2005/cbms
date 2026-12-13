@@ -9,24 +9,25 @@ describe('staff navigation policy', () => {
       'sewer',
       'owner',
     ]);
-    expect(canAccess(['unknown'], 'employees')).toBe(false);
-    expect(canAccess([], 'orders')).toBe(false);
+    expect(canAccess(['unknown'], 'employees', ['READ_EMPLOYEES'])).toBe(false);
+    expect(canAccess([], 'orders', [])).toBe(false);
   });
   it('recognizes the existing Chủ tiệm role and opens the owner workspace', () => {
     expect(staffKinds(['Chủ tiệm'])).toEqual(['owner']);
-    expect(canAccess(['Chủ tiệm'], 'dashboard')).toBe(true);
-    expect(canAccess(['Chủ tiệm'], 'employees')).toBe(true);
-    expect(canAccess(['Chủ tiệm'], 'access-control')).toBe(true);
-    expect(landingPage(['Chủ tiệm'])).toBe('/manage/dashboard');
+    expect(canAccess(['Chủ tiệm'], 'dashboard', [])).toBe(true);
+    expect(canAccess(['Chủ tiệm'], 'employees', ['READ_EMPLOYEES'])).toBe(true);
+    expect(canAccess(['Chủ tiệm'], 'access-control', ['READ_ACCESS_CONTROL'])).toBe(true);
+    expect(landingPage(['Chủ tiệm'], [])).toBe('/manage/dashboard');
   });
   it('limits employee modules and chooses role-specific landing routes', () => {
-    expect(canAccess(['SEWER'], 'inventory')).toBe(true);
-    expect(canAccess(['INSTALLER'], 'inventory')).toBe(false);
-    expect(canAccess(['SEWER'], 'invoices')).toBe(false);
-    expect(canAccess(['RECEPTIONIST'], 'statistics')).toBe(false);
-    expect(canAccess(['OWNER'], 'access-control')).toBe(true);
-    expect(landingPage(['SEWER'])).toBe('/employee/work');
-    expect(landingPage([])).toBe('/manage/account');
+    expect(canAccess(['SEWER'], 'inventory', ['READ_INVENTORY'])).toBe(true);
+    expect(canAccess(['INSTALLER'], 'inventory', ['READ_INVENTORY'])).toBe(false);
+    expect(canAccess(['SEWER'], 'invoices', ['READ_INVOICES'])).toBe(false);
+    expect(canAccess(['RECEPTIONIST'], 'statistics', ['READ_STATISTICS'])).toBe(false);
+    expect(canAccess(['OWNER'], 'access-control', ['READ_ACCESS_CONTROL'])).toBe(true);
+    expect(landingPage(['SEWER'], ['READ_ORDERS'])).toBe('/employee/work');
+    expect(canAccess(['OWNER'], 'orders', ['WRITE_ORDERS'])).toBe(false);
+    expect(landingPage([], [])).toBe('/manage/account');
   });
   it('rejects external and protocol-relative post-login destinations', () => {
     expect(safeReturnUrl('https://evil.test')).toBeNull();

@@ -21,7 +21,9 @@
       <div class="actions spaced" style="padding: 14px 0; border-bottom: 1px solid var(--border)">
         <button class="secondary" (click)="selected.set(role)" [disabled]="busy()">
           {{ role.name }}</button
-        ><button class="ghost" (click)="deleteRole(role)" [disabled]="busy()">Xóa vai trò</button>
+        ><button class="ghost" (click)="deleteRole(role)" [disabled]="!canWrite() || busy()">
+          Xóa vai trò
+        </button>
       </div>
     }
     @if (!loading() && !roles().length && !error()) {
@@ -35,7 +37,9 @@
           <small class="field-error">Tên có từ 2 đến 50 ký tự.</small>
         }
       </div>
-      <button type="submit" style="margin-top: 16px" [disabled]="busy()">Tạo vai trò</button>
+      <button type="submit" style="margin-top: 16px" [disabled]="!canWrite() || busy()">
+        Tạo vai trò
+      </button>
     </form>
   </section>
   <section class="card">
@@ -50,7 +54,7 @@
           <button
             [class.secondary]="!hasPermission(role, permission.id)"
             (click)="togglePermission(role, permission)"
-            [disabled]="busy()"
+            [disabled]="!canWrite() || busy()"
           >
             {{ hasPermission(role, permission.id) ? 'Gỡ quyền' : 'Gán quyền' }}
           </button>
@@ -69,7 +73,9 @@
         <small class="field-error">Tên có từ 2 đến 100 ký tự.</small>
       }
     </div>
-    <button type="submit" style="margin-top: 16px" [disabled]="busy()">Tạo quyền</button>
+    <button type="submit" style="margin-top: 16px" [disabled]="!canWrite() || busy()">
+      Tạo quyền
+    </button>
   </form>
   <div class="table-wrap" style="margin-top: 24px">
     <table>
@@ -84,7 +90,11 @@
           <tr>
             <td>{{ permission.name }}</td>
             <td>
-              <button class="ghost" (click)="deletePermission(permission)" [disabled]="busy()">
+              <button
+                class="ghost"
+                (click)="deletePermission(permission)"
+                [disabled]="!canWrite() || busy()"
+              >
                 Xóa quyền
               </button>
             </td>

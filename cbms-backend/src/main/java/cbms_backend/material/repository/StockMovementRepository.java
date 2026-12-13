@@ -10,6 +10,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 
 import java.util.List;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,14 +22,14 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
 
     List<StockMovement> findByMaterialId(UUID materialId);
     List<StockMovement> findByOrderId(UUID orderId);
-    List<StockMovement> findByOrderIdAndType(UUID orderId, StockMovementType type);
+    List<StockMovement> findByOrderIdAndTypeAndVoidedAtIsNull(UUID orderId, StockMovementType type);
     List<StockMovement> findBySupplierId(UUID supplierId);
     List<StockMovement> findByType(StockMovementType type);
     boolean existsByMaterialId(UUID materialId);
     boolean existsBySupplierId(UUID supplierId);
     boolean existsByOrderId(UUID orderId);
 
-    @Query("SELECT sm FROM StockMovement sm LEFT JOIN FETCH sm.material WHERE sm.order.id = :orderId AND sm.type = :type")
+    @Query("SELECT sm FROM StockMovement sm LEFT JOIN FETCH sm.material WHERE sm.order.id = :orderId AND sm.type = :type AND sm.voidedAt IS NULL")
     List<StockMovement> findByOrderIdAndTypeWithMaterial(@Param("orderId") UUID orderId, @Param("type") StockMovementType type);
 
     @Query("SELECT sm FROM StockMovement sm LEFT JOIN FETCH sm.material LEFT JOIN FETCH sm.supplier LEFT JOIN FETCH sm.order WHERE sm.id = :id")
@@ -51,11 +52,14 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
         WHERE (:type IS NULL OR sm.type = :type)
           AND (:materialId IS NULL OR sm.material.id = :materialId)
           AND (:supplierId IS NULL OR sm.supplier.id = :supplierId)
-        ORDER BY sm.createdAt DESC
+          AND sm.createdAt >= COALESCE(:from, sm.createdAt)
+          AND sm.createdAt <= COALESCE(:to, sm.createdAt)
+        ORDER BY sm.createdAt DESC, sm.id DESC
     """)
     List<StockMovement> findHistory(
             @Param("type") StockMovementType type,
             @Param("materialId") UUID materialId,
-            @Param("supplierId") UUID supplierId
+            @Param("supplierId") UUID supplierId,
+            @Param("from") Instant from, @Param("to") Instant to
     );
 }

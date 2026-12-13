@@ -15,7 +15,7 @@ export function canEditOrder(order: Pick<Order, 'status'>): boolean {
   return order.status === 'ORDERED';
 }
 export function canChangeAddress(order: Pick<Order, 'status'>): boolean {
-  return order.status !== 'COMPLETED' && order.status !== 'CANCELED';
+  return order.status !== 'COMPLETED';
 }
 export function employeeTransition(order: Order, userId: string): OrderStatus | undefined {
   const roles = order.assignments.filter((a) => a.userId === userId).map((a) => a.role);

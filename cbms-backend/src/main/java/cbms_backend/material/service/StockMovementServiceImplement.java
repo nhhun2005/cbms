@@ -2,6 +2,9 @@ package cbms_backend.material.service;
 
 import cbms_backend.core.exception.*;
 import cbms_backend.core.util.ApiResponse;
+import cbms_backend.auth.service.StaffAccess;
+import cbms_backend.order.entity.AssignmentRole;
+import org.springframework.security.access.AccessDeniedException;
 import cbms_backend.material.dto.create_stock_in.CreateStockInRequest;
 import cbms_backend.material.dto.create_stock_out.CreateStockOutRequest;
 import cbms_backend.material.dto.get_stock_movement.StockMovementResponse;
@@ -20,9 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -39,15 +42,18 @@ public class StockMovementServiceImplement implements StockMovementService {
         Material material = materialRepository.findByIdForUpdate(request.materialId())
                 .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
 
-        Supplier supplier = null;
-        if (request.supplierId() != null) {
-            supplier = supplierRepository.findById(request.supplierId())
-                    .orElseThrow(() -> new SupplierNotExistsException("Supplier does not exist"));
+        if (request.supplierId() == null) {
+            throw new IllegalArgumentException("Nhập kho phải có nhà cung cấp.");
         }
+        Supplier supplier = supplierRepository.lockById(request.supplierId())
+                .orElseThrow(() -> new SupplierNotExistsException("Supplier does not exist"));
+        requireValidQuantity(request.quantity());
 
         // Tăng quantity của material theo quantity của StockMovement
         double currentQuantity = material.getQuantity() != null ? material.getQuantity() : 0.0;
-        material.setQuantity(currentQuantity + request.quantity());
+        double newQuantity = BigDecimal.valueOf(currentQuantity).add(BigDecimal.valueOf(request.quantity())).doubleValue();
+        if (!Double.isFinite(newQuantity)) throw new IllegalArgumentException("Số lượng tồn vượt giới hạn.");
+        material.setQuantity(newQuantity);
         materialRepository.save(material);
 
         // Tạo bản ghi StockMovement với type là IN
@@ -64,10 +70,14 @@ public class StockMovementServiceImplement implements StockMovementService {
 
     @Override
     @Transactional
-    public ApiResponse<StockMovementResponse> recordStockOut(CreateStockOutRequest request) {
+    public ApiResponse<StockMovementResponse> recordStockOut(CreateStockOutRequest request, StaffAccess staff) {
         // Take the order lock before the material lock, as cancellation does.
         Order order = orderRepository.findByIdForUpdate(request.orderId())
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
+        if (!staff.managesOrders() && (!staff.isSewer() || !order.isAssigned(staff.id(), AssignmentRole.SEWER))) {
+            throw new AccessDeniedException("Chỉ được xuất vật tư cho đơn được giao may.");
+        }
+        requireValidQuantity(request.quantity());
         if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELED) {
             throw new IllegalArgumentException("Cannot issue materials to a completed or canceled order");
         }
@@ -83,7 +93,7 @@ public class StockMovementServiceImplement implements StockMovementService {
             );
         }
 
-        material.setQuantity(currentQuantity - request.quantity());
+        material.setQuantity(BigDecimal.valueOf(currentQuantity).subtract(BigDecimal.valueOf(request.quantity())).doubleValue());
         materialRepository.save(material);
 
         StockMovement stockMovement = new StockMovement();
@@ -121,19 +131,11 @@ public class StockMovementServiceImplement implements StockMovementService {
             Instant from,
             Instant to
     ) {
-        List<StockMovement> movements = stockMovementRepository.findHistory(type, materialId, supplierId);
-
-        Stream<StockMovement> stream = movements.stream();
-        if (from != null) {
-            stream = stream.filter(m -> !m.getCreatedAt().isBefore(from));
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
         }
-        if (to != null) {
-            stream = stream.filter(m -> !m.getCreatedAt().isAfter(to));
-        }
-
-        List<StockMovementResponse> result = stream
-                .map(StockMovementResponse::fromEntity)
-                .toList();
+        List<StockMovementResponse> result = stockMovementRepository.findHistory(type, materialId, supplierId, from, to)
+                .stream().map(StockMovementResponse::fromEntity).toList();
 
         return ApiResponse.success(result, "Stock movements retrieved successfully");
     }
@@ -169,11 +171,17 @@ public class StockMovementServiceImplement implements StockMovementService {
     @Override
     @Transactional
     public ApiResponse<Void> deleteStockMovement(UUID id) {
-        StockMovement snapshot = stockMovementRepository.findById(id)
+        StockMovement movement = stockMovementRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new StockMovementNotExistsException("Stock movement does not exist"));
+        if (movement.getVoidedAt() != null) {
+            return ApiResponse.success("Stock movement already reversed");
+        }
+        if (movement.getType() == StockMovementType.ADJUSTMENT) {
+            throw new CannotDeleteStockMovementException("Không thể xóa nhật ký sửa sai tồn.");
+        }
 
-        if (snapshot.getOrder() != null) {
-            Order order = orderRepository.findByIdForUpdate(snapshot.getOrder().getId())
+        if (movement.getOrder() != null) {
+            Order order = orderRepository.findByIdForUpdate(movement.getOrder().getId())
                     .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
             if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELED) {
                 throw new CannotDeleteStockMovementException(
@@ -181,16 +189,13 @@ public class StockMovementServiceImplement implements StockMovementService {
             }
         }
 
-        // Re-read under a lock: another deletion may have finished while we waited.
-        StockMovement movement = stockMovementRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new StockMovementNotExistsException("Stock movement does not exist"));
         Material material = materialRepository.findByIdForUpdate(movement.getMaterial().getId())
                 .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
         double currentQuantity = material.getQuantity() != null ? material.getQuantity() : 0.0;
         double movementQuantity = movement.getQuantity() != null ? movement.getQuantity() : 0.0;
 
         if (movement.getType() == StockMovementType.OUT) {
-            material.setQuantity(currentQuantity + movementQuantity);
+            material.setQuantity(BigDecimal.valueOf(currentQuantity).add(BigDecimal.valueOf(movementQuantity)).doubleValue());
             materialRepository.save(material);
         } else if (movement.getType() == StockMovementType.IN) {
             if (currentQuantity < movementQuantity) {
@@ -198,11 +203,16 @@ public class StockMovementServiceImplement implements StockMovementService {
                         "Cannot delete stock-in movement because material quantity (" + currentQuantity +
                         ") is less than movement quantity (" + movementQuantity + ")");
             }
-            material.setQuantity(currentQuantity - movementQuantity);
+            material.setQuantity(BigDecimal.valueOf(currentQuantity).subtract(BigDecimal.valueOf(movementQuantity)).doubleValue());
             materialRepository.save(material);
         }
 
-        stockMovementRepository.delete(movement);
-        return ApiResponse.success("Stock movement deleted successfully");
+        movement.setVoidedAt(Instant.now());
+        return ApiResponse.success("Stock movement reversed successfully");
+    }
+    private void requireValidQuantity(Double quantity) {
+        if (quantity == null || !Double.isFinite(quantity) || quantity <= 0) {
+            throw new IllegalArgumentException("Số lượng phải là số hữu hạn lớn hơn 0.");
+        }
     }
 }

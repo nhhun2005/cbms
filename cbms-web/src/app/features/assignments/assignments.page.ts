@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Assignment, Order, User } from '../../core/models/domain.models';
 import { errorMessage } from '../../core/error-message';
+import { SessionService } from '../auth/session.service';
 import { EmployeeApi } from '../employees/employee.api';
 import { OrderApi } from '../orders/order.api';
 
@@ -82,7 +83,8 @@ import { OrderApi } from '../orders/order.api';
 export class AssignmentsPage implements OnInit {
   private readonly api = inject(OrderApi);
   private readonly staffApi = inject(EmployeeApi);
-  readonly users = signal<User[]>([]);
+  private readonly session = inject(SessionService);
+  readonly users = signal<Pick<User, 'id' | 'name'>[]>([]);
   readonly rows = signal<{ order: Order; assignment: Assignment }[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -94,11 +96,25 @@ export class AssignmentsPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
+      const canReadStaff = this.session.has('READ_EMPLOYEES');
       const [orders, users] = await Promise.all([
-        firstValueFrom(this.api.list({ userId: this.userId.value })),
-        firstValueFrom(this.staffApi.list()),
+        firstValueFrom(this.api.list({ userId: canReadStaff ? this.userId.value : undefined })),
+        canReadStaff ? firstValueFrom(this.staffApi.assignable()) : Promise.resolve([]),
       ]);
-      this.users.set(users);
+      this.users.set(
+        canReadStaff
+          ? users
+          : [
+              ...new Map(
+                orders
+                  .flatMap((order) => order.assignments)
+                  .map((assignment) => [
+                    assignment.userId,
+                    { id: assignment.userId, name: assignment.userName },
+                  ]),
+              ).values(),
+            ],
+      );
       this.rows.set(
         orders.flatMap((order) =>
           order.assignments

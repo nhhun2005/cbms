@@ -30,12 +30,7 @@ public class CurtainServiceImplement implements CurtainService {
     @Override
     @Transactional
     public ApiResponse<CurtainResponse> addCurtain(CreateCurtainRequest request) {
-        Order order = orderRepository.findById(request.orderId())
-                .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
-
-        if (order.getStatus() == OrderStatus.COMPLETED) {
-            throw new CannotModifyCurtainException("Cannot add curtain to a completed order");
-        }
+        Order order = lockEditableOrder(request.orderId());
 
         Curtain curtain = new Curtain();
         curtain.setOrder(order);
@@ -49,12 +44,7 @@ public class CurtainServiceImplement implements CurtainService {
     @Override
     @Transactional
     public ApiResponse<CurtainResponse> updateCurtain(UUID id, UpdateCurtainRequest request) {
-        Curtain curtain = curtainRepository.findById(id)
-                .orElseThrow(() -> new CurtainNotExistsException("Curtain does not exist"));
-
-        if (curtain.getOrder().getStatus() == OrderStatus.COMPLETED) {
-            throw new CannotModifyCurtainException("Cannot update curtain in a completed order");
-        }
+        Curtain curtain = lockOrderAndGetCurtain(id);
 
         curtain.setWidth(request.width());
         curtain.setHeight(request.height());
@@ -66,21 +56,31 @@ public class CurtainServiceImplement implements CurtainService {
     @Override
     @Transactional
     public ApiResponse<Void> deleteCurtain(UUID id) {
-        Curtain curtain = curtainRepository.findById(id)
-                .orElseThrow(() -> new CurtainNotExistsException("Curtain does not exist"));
-
-        Order order = curtain.getOrder();
-        if (order.getStatus() == OrderStatus.COMPLETED) {
-            throw new CannotModifyCurtainException("Cannot delete curtain from a completed order");
-        }
-
-        long count = curtainRepository.countByOrderId(order.getId());
+        Curtain curtain = lockOrderAndGetCurtain(id);
+        long count = curtainRepository.countByOrderId(curtain.getOrder().getId());
         if (count <= 1) {
             throw new CannotDeleteLastCurtainException("Cannot delete the last curtain of an order. An order must have at least one curtain");
         }
 
         curtainRepository.delete(curtain);
         return ApiResponse.success("Curtain deleted successfully");
+    }
+
+    private Curtain lockOrderAndGetCurtain(UUID curtainId) {
+        UUID orderId = curtainRepository.findOrderIdById(curtainId)
+                .orElseThrow(() -> new CurtainNotExistsException("Curtain does not exist"));
+        lockEditableOrder(orderId);
+        return curtainRepository.findById(curtainId)
+                .orElseThrow(() -> new CurtainNotExistsException("Curtain does not exist"));
+    }
+
+    private Order lockEditableOrder(UUID orderId) {
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
+        if (order.getStatus() != OrderStatus.ORDERED) {
+            throw new CannotModifyCurtainException("Chỉ được sửa hạng mục rèm khi đơn ở trạng thái Đã đặt.");
+        }
+        return order;
     }
 
     @Override

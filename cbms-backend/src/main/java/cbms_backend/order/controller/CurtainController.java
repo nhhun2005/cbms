@@ -8,6 +8,7 @@ import cbms_backend.order.service.CurtainService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,11 +45,13 @@ public class CurtainController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@orderResourceAccess.canReadCurtain(authentication, #id)")
     public ResponseEntity<ApiResponse<CurtainResponse>> getCurtainById(@PathVariable UUID id) {
         return ResponseEntity.ok(curtainService.getCurtainById(id));
     }
 
     @GetMapping("/order/{orderId}")
+    @PreAuthorize("@orderResourceAccess.canReadOrder(authentication, #orderId)")
     public ResponseEntity<ApiResponse<List<CurtainResponse>>> getCurtainsByOrderId(@PathVariable UUID orderId) {
         return ResponseEntity.ok(curtainService.getCurtainsByOrderId(orderId));
     }

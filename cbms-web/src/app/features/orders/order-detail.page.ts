@@ -10,9 +10,8 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { positiveNumber } from '../../shared/validators';
 import { SessionService } from '../auth/session.service';
+import { staffKinds } from '../auth/access-policy';
 import { EmployeeApi } from '../employees/employee.api';
-import { InventoryApi } from '../inventory/inventory.api';
-import { InvoiceApi } from '../invoices/invoice.api';
 import { OrderApi } from './order.api';
 import {
   actionLabels,
@@ -30,14 +29,15 @@ import {
 export class OrderDetailPage implements OnInit {
   private readonly api = inject(OrderApi);
   private readonly staffApi = inject(EmployeeApi);
-  private readonly inventory = inject(InventoryApi);
-  private readonly invoiceApi = inject(InvoiceApi);
   readonly session = inject(SessionService);
   private readonly confirm = inject(ConfirmationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly employee = this.route.snapshot.data['employee'] === true;
+  readonly canManage = computed(() => !this.employee && this.session.has('WRITE_ORDERS'));
+  readonly canAssign = computed(() => this.canManage() && this.session.has('READ_EMPLOYEES'));
+  readonly canOpenInvoice = computed(() => !this.employee && this.session.can('invoices'));
   readonly order = signal<Order | null>(null);
   readonly users = signal<User[]>([]);
   readonly loading = signal(true);
@@ -52,7 +52,7 @@ export class OrderDetailPage implements OnInit {
   readonly changeAddress = canChangeAddress;
   readonly transition = computed(() => {
     const order = this.order();
-    return order
+    return order && this.session.has('WRITE_ORDERS')
       ? this.employee
         ? employeeTransition(order, this.session.user()?.id ?? '')
         : nextStatus[order.status]
@@ -96,20 +96,15 @@ export class OrderDetailPage implements OnInit {
       }
       this.order.set(order);
       this.addressControl.setValue(order.customerAddress?.id ?? '');
-      if (!this.employee) {
-        const [users, movements, invoices] = await Promise.all([
-          firstValueFrom(this.staffApi.list()),
-          firstValueFrom(this.inventory.history()),
-          firstValueFrom(this.invoiceApi.list()),
-        ]);
-        if (version !== this.requestVersion) return;
-        this.users.set(users.filter((u) => u.status === 'WORKING'));
-        this.deletable.set(
-          order.status === 'ORDERED' &&
-            !movements.some((m) => m.orderId === order.id) &&
-            !invoices.some((i) => i.orderId === order.id),
-        );
-      }
+      const [users, deletable] = await Promise.all([
+        this.canAssign() ? firstValueFrom(this.staffApi.assignable()) : Promise.resolve([]),
+        this.canManage() && order.status === 'ORDERED'
+          ? firstValueFrom(this.api.deletionEligibility(order.id))
+          : Promise.resolve(false),
+      ]);
+      if (version !== this.requestVersion) return;
+      this.users.set(users);
+      this.deletable.set(deletable);
     } catch (e) {
       if (version === this.requestVersion) this.error.set(errorMessage(e));
     } finally {
@@ -171,8 +166,15 @@ export class OrderDetailPage implements OnInit {
     if (await this.confirm.ask('Xóa hạng mục rèm?', 'Hạng mục này sẽ bị xóa khỏi đơn hàng.', true))
       await this.mutate(() => firstValueFrom(this.api.deleteCurtain(id)), 'Đã xóa rèm.');
   }
+  eligibleUsers(): User[] {
+    const kind = this.assignment.controls.role.value === 'SEWER' ? 'sewer' : 'installer';
+    return this.users().filter((user) => staffKinds(user.roles ?? []).includes(kind));
+  }
   async assign(): Promise<void> {
-    if (this.assignment.invalid) {
+    if (
+      this.assignment.invalid ||
+      !this.eligibleUsers().some((user) => user.id === this.assignment.controls.userId.value)
+    ) {
       this.assignment.markAllAsTouched();
       return;
     }

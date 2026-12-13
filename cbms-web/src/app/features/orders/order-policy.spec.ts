@@ -40,7 +40,7 @@ describe('order action eligibility', () => {
     expect(nextStatus.COMPLETED).toBeUndefined();
     expect(nextStatus.CANCELED).toBeUndefined();
   });
-  it('restricts curtain edits to ORDERED and prevents terminal address edits', () => {
+  it('restricts curtain edits to ORDERED and prevents address edits once the order is completed', () => {
     for (const status of [
       'ORDERED',
       'SEWING',
@@ -50,9 +50,7 @@ describe('order action eligibility', () => {
       'CANCELED',
     ] as OrderStatus[]) {
       expect(canEditOrder({ ...order, status })).toBe(status === 'ORDERED');
-      expect(canChangeAddress({ ...order, status })).toBe(
-        !['COMPLETED', 'CANCELED'].includes(status),
-      );
+      expect(canChangeAddress({ ...order, status })).toBe(status !== 'COMPLETED');
     }
   });
   it('permits only the assigned worker to update their own phase', () => {

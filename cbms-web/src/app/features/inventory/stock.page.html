@@ -3,13 +3,16 @@
     <h1>Nhập, xuất và lịch sử kho</h1>
     <p>Ghi nhận và tra cứu biến động vật tư</p>
   </div>
-  <div class="actions">
-    <button [class.secondary]="mode() !== 'IN'" (click)="mode.set('IN')" [disabled]="busy()">
-      Nhập kho</button
-    ><button [class.secondary]="mode() !== 'OUT'" (click)="mode.set('OUT')" [disabled]="busy()">
-      Xuất kho
-    </button>
-  </div>
+  @if (canReceive() && canIssue()) {
+    <div class="actions">
+      <button [class.secondary]="mode() !== 'IN'" (click)="mode.set('IN')" [disabled]="busy()">
+        Nhập kho
+      </button>
+      <button [class.secondary]="mode() !== 'OUT'" (click)="mode.set('OUT')" [disabled]="busy()">
+        Xuất kho
+      </button>
+    </div>
+  }
 </header>
 @if (error()) {
   <p class="notice error" role="alert">
@@ -20,60 +23,62 @@
 @if (success()) {
   <p class="notice success" role="status">{{ success() }}</p>
 }
-<form class="card" [formGroup]="form" (ngSubmit)="submit()">
-  <h2>{{ mode() === 'IN' ? 'Nhập kho vật tư' : 'Xuất kho cho đơn hàng' }}</h2>
-  <div class="form-grid">
-    <div class="field">
-      <label for="stock-material">Vật tư *</label
-      ><select id="stock-material" formControlName="materialId">
-        <option value="">Chọn vật tư</option>
-        @for (m of materials(); track m.id) {
-          <option [value]="m.id">{{ m.name }} · Tồn {{ m.quantity }} {{ m.unit }}</option>
-        }
-      </select>
-      @if (form.controls.materialId.touched && form.controls.materialId.invalid) {
-        <small class="field-error">Vui lòng chọn vật tư.</small>
-      }
-    </div>
-    @if (mode() === 'IN') {
+@if (canReceive() || canIssue()) {
+  <form class="card" [formGroup]="form" (ngSubmit)="submit()">
+    <h2>{{ mode() === 'IN' ? 'Nhập kho vật tư' : 'Xuất kho cho đơn hàng' }}</h2>
+    <div class="form-grid">
       <div class="field">
-        <label for="stock-supplier">Nhà cung cấp *</label
-        ><select id="stock-supplier" formControlName="supplierId">
-          <option value="">Chọn nhà cung cấp</option>
-          @for (s of suppliers(); track s.id) {
-            <option [value]="s.id">{{ s.name }}</option>
+        <label for="stock-material">Vật tư *</label
+        ><select id="stock-material" formControlName="materialId">
+          <option value="">Chọn vật tư</option>
+          @for (m of materials(); track m.id) {
+            <option [value]="m.id">{{ m.name }} · Tồn {{ m.quantity }} {{ m.unit }}</option>
           }
         </select>
-        @if (form.controls.supplierId.touched && !form.controls.supplierId.value) {
-          <small class="field-error">Vui lòng chọn nhà cung cấp.</small>
+        @if (form.controls.materialId.touched && form.controls.materialId.invalid) {
+          <small class="field-error">Vui lòng chọn vật tư.</small>
         }
       </div>
-    } @else {
-      <div class="field">
-        <label for="stock-order">Đơn hàng nhận vật tư *</label
-        ><select id="stock-order" formControlName="orderId">
-          <option value="">Chọn đơn hàng</option>
-          @for (o of activeOrders(); track o.id) {
-            <option [value]="o.id">{{ o.id.slice(0, 8) }} · {{ o.customer?.name }}</option>
+      @if (mode() === 'IN') {
+        <div class="field">
+          <label for="stock-supplier">Nhà cung cấp *</label
+          ><select id="stock-supplier" formControlName="supplierId">
+            <option value="">Chọn nhà cung cấp</option>
+            @for (s of suppliers(); track s.id) {
+              <option [value]="s.id">{{ s.name }}</option>
+            }
+          </select>
+          @if (form.controls.supplierId.touched && !form.controls.supplierId.value) {
+            <small class="field-error">Vui lòng chọn nhà cung cấp.</small>
           }
-        </select>
-        @if (form.controls.orderId.touched && !form.controls.orderId.value) {
-          <small class="field-error">Vui lòng chọn đơn hàng.</small>
+        </div>
+      } @else {
+        <div class="field">
+          <label for="stock-order">Đơn hàng nhận vật tư *</label
+          ><select id="stock-order" formControlName="orderId">
+            <option value="">Chọn đơn hàng</option>
+            @for (o of activeOrders(); track o.id) {
+              <option [value]="o.id">{{ o.id.slice(0, 8) }} · {{ o.customer?.name }}</option>
+            }
+          </select>
+          @if (form.controls.orderId.touched && !form.controls.orderId.value) {
+            <small class="field-error">Vui lòng chọn đơn hàng.</small>
+          }
+        </div>
+      }
+      <div class="field">
+        <label for="stock-quantity">Số lượng *</label
+        ><input id="stock-quantity" type="number" step="any" formControlName="quantity" />
+        @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+          <small class="field-error">Số lượng phải lớn hơn 0.</small>
         }
       </div>
-    }
-    <div class="field">
-      <label for="stock-quantity">Số lượng *</label
-      ><input id="stock-quantity" type="number" step="any" formControlName="quantity" />
-      @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
-        <small class="field-error">Số lượng phải lớn hơn 0.</small>
-      }
     </div>
-  </div>
-  <button type="submit" style="margin-top: 20px" [disabled]="busy() || loading()">
-    {{ busy() ? 'Đang ghi nhận…' : mode() === 'IN' ? 'Lưu nhập kho' : 'Lưu xuất kho' }}
-  </button>
-</form>
+    <button type="submit" style="margin-top: 20px" [disabled]="busy() || loading()">
+      {{ busy() ? 'Đang ghi nhận…' : mode() === 'IN' ? 'Lưu nhập kho' : 'Lưu xuất kho' }}
+    </button>
+  </form>
+}
 <form class="card" [formGroup]="filters" (ngSubmit)="history()">
   <h2>Bộ lọc lịch sử giao dịch</h2>
   <div class="form-grid">
@@ -86,21 +91,24 @@
         }
       </select>
     </div>
-    <div class="field">
-      <label for="history-supplier">Nhà cung cấp</label
-      ><select id="history-supplier" formControlName="supplierId">
-        <option value="">Tất cả nhà cung cấp</option>
-        @for (s of suppliers(); track s.id) {
-          <option [value]="s.id">{{ s.name }}</option>
-        }
-      </select>
-    </div>
+    @if (canSeeSuppliers()) {
+      <div class="field">
+        <label for="history-supplier">Nhà cung cấp</label
+        ><select id="history-supplier" formControlName="supplierId">
+          <option value="">Tất cả nhà cung cấp</option>
+          @for (s of suppliers(); track s.id) {
+            <option [value]="s.id">{{ s.name }}</option>
+          }
+        </select>
+      </div>
+    }
     <div class="field">
       <label for="history-type">Loại giao dịch</label
       ><select id="history-type" formControlName="type">
-        <option value="">Nhập và xuất</option>
+        <option value="">Tất cả</option>
         <option value="IN">Nhập</option>
         <option value="OUT">Xuất</option>
+        <option value="ADJUSTMENT">Sửa sai tồn</option>
       </select>
     </div>
     <div class="form-grid">
@@ -140,12 +148,34 @@
             <tr>
               <td>{{ m.createdAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</td>
               <td>{{ m.materialName }}</td>
-              <td>{{ m.type === 'IN' ? 'Nhập' : 'Xuất' }}</td>
-              <td>{{ m.quantity | number: '1.0-3' }}</td>
-              <td>{{ m.supplierName ?? m.orderId?.slice(0, 8) ?? '—' }}</td>
               <td>
+                {{
+                  m.type === 'IN'
+                    ? m.orderId
+                      ? 'Hoàn từ đơn'
+                      : 'Nhập'
+                    : m.type === 'OUT'
+                      ? 'Xuất'
+                      : 'Sửa sai tồn'
+                }}
+              </td>
+              <td>{{ m.quantity | number: '1.0-3' }}</td>
+              <td>{{ m.reason ?? m.supplierName ?? m.orderId?.slice(0, 8) ?? '—' }}</td>
+              <td>
+                <button
+                  class="secondary"
+                  (click)="showMovement(m.id)"
+                  [disabled]="movementDetailLoading()"
+                >
+                  Chi tiết
+                </button>
+                @if (m.voidedAt) {
+                  <span>Đã đảo giao dịch</span>
+                }
                 @if (canDelete(m)) {
-                  <button class="ghost" (click)="remove(m)" [disabled]="busy()">Xóa sai sót</button>
+                  <button class="ghost" (click)="remove(m)" [disabled]="busy()">
+                    Đảo giao dịch
+                  </button>
                 }
               </td>
             </tr>
@@ -170,3 +200,68 @@
     </div>
   }
 </section>
+
+@if (movementDetailLoading()) {
+  <p role="status">Đang tải chi tiết giao dịch…</p>
+}
+@if (movementDetailError()) {
+  <p class="notice error" role="alert">{{ movementDetailError() }}</p>
+}
+@if (selectedMovement(); as movement) {
+  <section class="card">
+    <div class="page-header">
+      <h2>Chi tiết giao dịch kho</h2>
+      <button class="secondary" (click)="selectedMovement.set(null)">Đóng</button>
+    </div>
+    <dl class="form-grid">
+      <div>
+        <dt>Mã giao dịch</dt>
+        <dd>
+          <code>{{ movement.id }}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>Thời điểm</dt>
+        <dd>{{ movement.createdAt | date: 'dd/MM/yyyy HH:mm:ss' : '+0700' }}</dd>
+      </div>
+      <div>
+        <dt>Vật tư</dt>
+        <dd>{{ movement.materialName }}</dd>
+      </div>
+      <div>
+        <dt>Số lượng giao dịch</dt>
+        <dd>{{ movement.quantity | number: '1.0-3' }}</dd>
+      </div>
+      <div>
+        <dt>Tồn hiện tại</dt>
+        <dd>{{ movement.currentMaterialQuantity | number: '1.0-3' }}</dd>
+      </div>
+      @if (movement.orderId) {
+        <div>
+          <dt>Đơn hàng</dt>
+          <dd>
+            <code>{{ movement.orderId }}</code>
+          </dd>
+        </div>
+      }
+      @if (movement.supplierName) {
+        <div>
+          <dt>Nhà cung cấp</dt>
+          <dd>{{ movement.supplierName }}</dd>
+        </div>
+      }
+      @if (movement.reason) {
+        <div>
+          <dt>Lý do sửa sai</dt>
+          <dd>{{ movement.reason }}</dd>
+        </div>
+      }
+      @if (movement.voidedAt) {
+        <div>
+          <dt>Đã đảo giao dịch lúc</dt>
+          <dd>{{ movement.voidedAt | date: 'dd/MM/yyyy HH:mm:ss' : '+0700' }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+}

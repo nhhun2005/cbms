@@ -14,10 +14,9 @@ public record CreateOrderRequest(
         @NotNull(message = "Customer address ID must not be null")
         UUID customerAddressId,
 
-        @NotNull(message = "Creator user ID must not be null")
         UUID creatorUserId,
 
         @NotEmpty(message = "Order must contain at least one curtain")
         @Valid
-        List<CurtainItemRequest> curtains
+        List<@NotNull CurtainItemRequest> curtains
 ) {}

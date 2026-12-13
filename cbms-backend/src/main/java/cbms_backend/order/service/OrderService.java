@@ -1,6 +1,7 @@
 package cbms_backend.order.service;
 
 import cbms_backend.core.util.ApiResponse;
+import cbms_backend.auth.service.StaffAccess;
 import cbms_backend.order.dto.create_order.CreateOrderRequest;
 import cbms_backend.order.dto.get_order.OrderResponse;
 import cbms_backend.order.dto.update_order.UpdateOrderAddressRequest;
@@ -14,7 +15,10 @@ public interface OrderService {
     ApiResponse<OrderResponse> createOrder(CreateOrderRequest request);
     ApiResponse<OrderResponse> getOrderById(UUID id);
     ApiResponse<List<OrderResponse>> getAllOrders(OrderStatus status, UUID customerId, UUID userId);
-    ApiResponse<OrderResponse> updateOrderStatus(UUID id, UpdateOrderStatusRequest request);
+    ApiResponse<List<OrderResponse>> getAssignedOrders(OrderStatus status, UUID customerId, StaffAccess staff);
+    ApiResponse<OrderResponse> getAssignedOrder(UUID id, StaffAccess staff);
+    ApiResponse<OrderResponse> updateOrderStatus(UUID id, UpdateOrderStatusRequest request, StaffAccess staff);
     ApiResponse<OrderResponse> updateOrderAddress(UUID id, UpdateOrderAddressRequest request);
+    ApiResponse<Boolean> getDeletionEligibility(UUID id);
     ApiResponse<Void> deleteOrder(UUID id);
 }

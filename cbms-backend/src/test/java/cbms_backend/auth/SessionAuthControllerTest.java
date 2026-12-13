@@ -8,6 +8,7 @@ import cbms_backend.core.config.SecurityConfig;
 import cbms_backend.core.exception.GlobalExceptionHandler;
 import cbms_backend.core.exception.InvalidUserCredentialsException;
 import cbms_backend.user.entity.UserStatus;
+import cbms_backend.user.service.UserService;
 import org.junit.jupiter.api.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,7 +38,10 @@ class SessionAuthControllerTest {
     @Configuration @EnableWebMvc
     static class TestConfig {
         @Bean SessionAuthService service() { return mock(SessionAuthService.class); }
-        @Bean SessionAuthController controller(SessionAuthService service) { return new SessionAuthController(service); }
+        @Bean UserService users() { return mock(UserService.class); }
+        @Bean SessionAuthController controller(SessionAuthService service, UserService users) {
+            return new SessionAuthController(service, users);
+        }
         @Bean GlobalExceptionHandler errors() { return new GlobalExceptionHandler(); }
     }
 
@@ -97,9 +101,7 @@ class SessionAuthControllerTest {
         assertTrue(session.isInvalid());
     }
 
-    @Test void permitAllIsPreservedForOtherEndpoints() throws Exception {
-        // A 404 (rather than an authentication/CSRF rejection) proves the existing open policy remains.
-        mvc.perform(post("/api/v1/other-feature").contentType("application/json").content("{}"))
-                .andExpect(status().isNotFound());
+    @Test void unregisteredRouteIsClosedByDefault() throws Exception {
+        mvc.perform(get("/api/v1/other-feature")).andExpect(status().isUnauthorized());
     }
 }

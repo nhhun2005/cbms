@@ -1,5 +1,7 @@
 package cbms_backend.material.controller;
 
+import static cbms_backend.SrsTestStaff.owner;
+
 import cbms_backend.core.exception.*;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.material.dto.create_stock_in.CreateStockInRequest;
@@ -66,7 +68,7 @@ class StockMovementControllerTest {
                 StockMovementType.IN,
                 50.0,
                 150.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
         when(stockMovementService.recordStockIn(any(CreateStockInRequest.class)))
@@ -109,7 +111,7 @@ class StockMovementControllerTest {
                 StockMovementType.IN,
                 20.0,
                 70.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
         when(stockMovementService.recordStockIn(any(CreateStockInRequest.class)))
@@ -120,9 +122,10 @@ class StockMovementControllerTest {
                         .content("""
                                 {
                                     "materialId": "%s",
+                                    "supplierId": "%s",
                                     "quantity": 20.0
                                 }
-                                """.formatted(materialId)))
+                                """.formatted(materialId, UUID.randomUUID())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.type").value("IN"))
                 .andExpect(jsonPath("$.data.quantity").value(20.0));
@@ -135,9 +138,10 @@ class StockMovementControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                    "supplierId": "%s",
                                     "quantity": 50.0
                                 }
-                                """))
+                                """.formatted(UUID.randomUUID())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Material ID must not be null"));
     }
@@ -152,9 +156,10 @@ class StockMovementControllerTest {
                         .content("""
                                 {
                                     "materialId": "%s",
+                                    "supplierId": "%s",
                                     "quantity": 0.0
                                 }
-                                """.formatted(materialId)))
+                                """.formatted(materialId, UUID.randomUUID())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Quantity must be greater than 0"));
 
@@ -163,9 +168,10 @@ class StockMovementControllerTest {
                         .content("""
                                 {
                                     "materialId": "%s",
+                                    "supplierId": "%s",
                                     "quantity": -5.0
                                 }
-                                """.formatted(materialId)))
+                                """.formatted(materialId, UUID.randomUUID())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Quantity must be greater than 0"));
     }
@@ -183,9 +189,10 @@ class StockMovementControllerTest {
                         .content("""
                                 {
                                     "materialId": "%s",
+                                    "supplierId": "%s",
                                     "quantity": 10.0
                                 }
-                                """.formatted(materialId)))
+                                """.formatted(materialId, UUID.randomUUID())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Material does not exist"));
     }
@@ -225,7 +232,7 @@ class StockMovementControllerTest {
                 StockMovementType.IN,
                 15.0,
                 45.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
         when(stockMovementService.getStockMovementHistory(null, null, null, null, null))
@@ -253,7 +260,7 @@ class StockMovementControllerTest {
                 StockMovementType.IN,
                 100.0,
                 200.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
         when(stockMovementService.getStockMovementHistory(eq(StockMovementType.IN), eq(materialId), eq(supplierId), any(), any()))
@@ -296,7 +303,7 @@ class StockMovementControllerTest {
                 StockMovementType.IN,
                 15.0,
                 45.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
         when(stockMovementService.getStockMovementById(id))
@@ -335,7 +342,7 @@ class StockMovementControllerTest {
                 StockMovementType.IN,
                 15.0,
                 45.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
         when(stockMovementService.getStockMovementsByMaterialId(materialId))
@@ -373,7 +380,7 @@ class StockMovementControllerTest {
                 StockMovementType.IN,
                 80.0,
                 180.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
         when(stockMovementService.getStockMovementsBySupplierId(supplierId))
@@ -454,13 +461,13 @@ class StockMovementControllerTest {
                 StockMovementType.OUT,
                 15.0,
                 35.0,
-                Instant.now()
+                Instant.now(), null, null, null
         );
 
-        when(stockMovementService.recordStockOut(any(CreateStockOutRequest.class)))
+        when(stockMovementService.recordStockOut(any(CreateStockOutRequest.class), any()))
                 .thenReturn(ApiResponse.success(response, "Stock out recorded successfully"));
 
-        mockMvc.perform(post("/api/v1/stock-movements/out")
+        mockMvc.perform(post("/api/v1/stock-movements/out").principal(owner().authentication())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -481,10 +488,10 @@ class StockMovementControllerTest {
         UUID materialId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
 
-        when(stockMovementService.recordStockOut(any(CreateStockOutRequest.class)))
+        when(stockMovementService.recordStockOut(any(CreateStockOutRequest.class), any()))
                 .thenThrow(new InsufficientStockException("Insufficient material quantity in stock"));
 
-        mockMvc.perform(post("/api/v1/stock-movements/out")
+        mockMvc.perform(post("/api/v1/stock-movements/out").principal(owner().authentication())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

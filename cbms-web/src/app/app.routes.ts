@@ -30,7 +30,7 @@ export const routes: Routes = [
       },
       {
         path: 'orders/new',
-        data: { area: 'orders' },
+        data: { area: 'orders', permissions: ['WRITE_ORDERS', 'READ_CUSTOMERS'] },
         title: 'Tạo đơn hàng · CBMS',
         loadComponent: () =>
           import('./features/orders/order-create.page').then((m) => m.OrderCreatePage),

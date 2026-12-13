@@ -20,7 +20,7 @@ describe('stock operation integration', () => {
       name: 'Kiểm thử',
       phone: '0000000000',
       roles: ['OWNER'],
-      permissions: [],
+      permissions: ['READ_INVENTORY', 'WRITE_INVENTORY', 'READ_SUPPLIERS', 'READ_ORDERS'],
       status: 'WORKING',
     });
     page = TestBed.createComponent(StockPage).componentInstance;
@@ -69,6 +69,15 @@ describe('stock operation integration', () => {
     await save;
     expect(page.materials()[0].quantity).toBe(12);
     expect(page.success()).toContain('Đã ghi nhận');
+  });
+  it('loads the persisted details of an individual stock correction', async () => {
+    const load = page.showMovement('adjustment');
+    http.expectOne(`${base}/stock-movements/adjustment`).flush({
+      data: { id: 'adjustment', type: 'ADJUSTMENT', quantity: -2, reason: 'Kiểm kê lại' },
+    });
+    await load;
+    expect(page.selectedMovement()?.reason).toBe('Kiểm kê lại');
+    expect(page.selectedMovement()?.quantity).toBe(-2);
   });
   it('excludes terminal orders and prevents reversal of stock-in beyond available quantity', () => {
     page.orders.set([{ ...testOrder, status: 'COMPLETED' }]);

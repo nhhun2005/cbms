@@ -73,6 +73,9 @@ public class User {
         }
     }
 
+    @Column(name = "session_version", nullable = false)
+    private long sessionVersion;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

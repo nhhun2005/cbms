@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../core/models/api-response.model';
-import { canAccess, landingPage, WorkspaceArea } from './access-policy';
+import { canAccess, landingPage, staffKinds, WorkspaceArea } from './access-policy';
 
 export interface SessionUser {
   id: string;
@@ -26,6 +26,7 @@ export class SessionService {
   readonly ready = signal(false);
   readonly authenticated = computed(() => this.user()?.status === 'WORKING');
   private restoration: Promise<void> | null = null;
+  private csrfRequest: Promise<HttpHeaders> | null = null;
 
   async restore(): Promise<void> {
     if (this.ready()) return;
@@ -93,16 +94,34 @@ export class SessionService {
     this.ready.set(true);
   }
   can(area: WorkspaceArea): boolean {
-    return canAccess(this.user()?.roles ?? [], area);
+    return canAccess(this.user()?.roles ?? [], area, this.user()?.permissions ?? []);
   }
   landing(): string {
-    return landingPage(this.user()?.roles ?? []);
+    return landingPage(this.user()?.roles ?? [], this.user()?.permissions ?? []);
   }
 
-  private async csrfHeaders(): Promise<HttpHeaders> {
-    const response = await firstValueFrom(
-      this.http.get<ApiResponse<CsrfToken>>(`${this.base}/csrf`, { withCredentials: true }),
+  has(permission: string): boolean {
+    return this.user()?.permissions.includes(permission) ?? false;
+  }
+
+  managesOrders(): boolean {
+    return staffKinds(this.user()?.roles ?? []).some(
+      (kind) => kind === 'owner' || kind === 'receptionist',
     );
-    return new HttpHeaders().set(response.data.headerName, response.data.token);
+  }
+
+  isSewer(): boolean {
+    return staffKinds(this.user()?.roles ?? []).includes('sewer');
+  }
+
+  csrfHeaders(): Promise<HttpHeaders> {
+    this.csrfRequest ??= firstValueFrom(
+      this.http.get<ApiResponse<CsrfToken>>(`${this.base}/csrf`, { withCredentials: true }),
+    )
+      .then(({ data }) => new HttpHeaders().set(data.headerName, data.token))
+      .finally(() => {
+        this.csrfRequest = null;
+      });
+    return this.csrfRequest;
   }
 }

@@ -3,7 +3,7 @@
     <h1>Quản lý khách hàng</h1>
     <p>Thông tin khách hàng và địa chỉ lắp đặt</p>
   </div>
-  <button (click)="edit()" [disabled]="busy()">Thêm khách hàng</button>
+  <button (click)="edit()" [disabled]="!canWrite() || busy()">Thêm khách hàng</button>
 </header>
 @if (error()) {
   <p class="notice error" role="alert">
@@ -14,7 +14,7 @@
 @if (success()) {
   <p class="notice success" role="status">{{ success() }}</p>
 }
-@if (opened()) {
+@if (canWrite() && opened()) {
   <form class="card" [formGroup]="form" (ngSubmit)="save()">
     <h2>{{ editing() ? 'Sửa khách hàng' : 'Thêm khách hàng' }}</h2>
     <div class="form-grid">
@@ -95,8 +95,11 @@
               <td>
                 <div class="actions">
                   <button class="secondary" (click)="select(c)" [disabled]="busy()">Địa chỉ</button
-                  ><button class="ghost" (click)="edit(c)" [disabled]="busy()">Sửa</button
-                  ><button class="ghost" (click)="remove(c)" [disabled]="busy()">Xóa</button>
+                  ><button class="ghost" (click)="edit(c)" [disabled]="!canWrite() || busy()">
+                    Sửa</button
+                  ><button class="ghost" (click)="remove(c)" [disabled]="!canWrite() || busy()">
+                    Xóa
+                  </button>
                 </div>
               </td>
             </tr>
@@ -129,7 +132,7 @@
         <p>{{ c.phone }}</p>
       </div>
       <div class="actions">
-        <button (click)="editAddress()" [disabled]="busy()">Thêm địa chỉ</button
+        <button (click)="editAddress()" [disabled]="!canWrite() || busy()">Thêm địa chỉ</button
         ><button class="secondary" (click)="selected.set(null)" [disabled]="busy()">Đóng</button>
       </div>
     </div>
@@ -142,10 +145,13 @@
             <span class="muted">{{ a.isActive ? 'Đang sử dụng' : 'Ngừng sử dụng' }}</span>
           </div>
           <div class="actions">
-            <button class="secondary" (click)="editAddress(a)" [disabled]="busy()">Sửa</button
-            ><button class="ghost" (click)="toggleAddress(a)" [disabled]="busy()">
+            <button class="secondary" (click)="editAddress(a)" [disabled]="!canWrite() || busy()">
+              Sửa</button
+            ><button class="ghost" (click)="toggleAddress(a)" [disabled]="!canWrite() || busy()">
               {{ a.isActive ? 'Ngừng dùng' : 'Kích hoạt lại' }}</button
-            ><button class="ghost" (click)="deleteAddress(a)" [disabled]="busy()">Xóa</button>
+            ><button class="ghost" (click)="deleteAddress(a)" [disabled]="!canWrite() || busy()">
+              Xóa
+            </button>
           </div>
         </div>
       </article>
@@ -153,7 +159,7 @@
     @if (!c.addresses.length) {
       <p class="empty">Khách hàng chưa có địa chỉ lắp đặt.</p>
     }
-    @if (addressOpen()) {
+    @if (canWrite() && addressOpen()) {
       <form [formGroup]="addressForm" (ngSubmit)="saveAddress()" style="margin-top: 24px">
         <h3>{{ editingAddress() ? 'Sửa địa chỉ' : 'Thêm địa chỉ khách hàng' }}</h3>
         <div class="form-grid">

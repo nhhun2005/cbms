@@ -1,3 +1,4 @@
+import { SessionService } from '../auth/session.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -13,6 +14,8 @@ import { nonBlank } from '../../shared/validators';
   templateUrl: './access-control.page.html',
 })
 export class AccessControlPage implements OnInit {
+  readonly canWrite = () => this.session.has('WRITE_ACCESS_CONTROL');
+  private readonly session = inject(SessionService);
   private readonly api = inject(EmployeeApi);
   private readonly confirm = inject(ConfirmationService);
   readonly roles = signal<Role[]>([]);

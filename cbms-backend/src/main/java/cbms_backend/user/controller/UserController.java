@@ -37,6 +37,16 @@ public class UserController {
         return ResponseEntity.ok(service.getAllUsers());
     }
 
+    @GetMapping("/assignable")
+    public ResponseEntity<ApiResponse<List<GetUserResponse>>> getAssignableUsers() {
+        return ResponseEntity.ok(service.getAssignableUsers());
+    }
+
+    @GetMapping("/role-options")
+    public ResponseEntity<ApiResponse<List<RoleResponse>>> getRoleOptions() {
+        return ResponseEntity.ok(service.getRoleOptions());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<GetUserResponse>> getUser(@PathVariable UUID id) {
         return ResponseEntity.ok(service.getUser(id));

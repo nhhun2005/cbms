@@ -72,13 +72,34 @@ export function staffKinds(names: readonly string[]): StaffKind[] {
     ),
   ];
 }
-export function canAccess(names: readonly string[], area: WorkspaceArea): boolean {
-  return area === 'account' || staffKinds(names).some((kind) => areas[kind].includes(area));
+const readPermissions: Partial<Record<WorkspaceArea, string>> = {
+  orders: 'READ_ORDERS',
+  work: 'READ_ORDERS',
+  assignments: 'READ_ORDERS',
+  customers: 'READ_CUSTOMERS',
+  inventory: 'READ_INVENTORY',
+  suppliers: 'READ_SUPPLIERS',
+  invoices: 'READ_INVOICES',
+  statistics: 'READ_STATISTICS',
+  employees: 'READ_EMPLOYEES',
+  'access-control': 'READ_ACCESS_CONTROL',
+};
+
+export function canAccess(
+  names: readonly string[],
+  area: WorkspaceArea,
+  permissions: readonly string[],
+): boolean {
+  const permission = readPermissions[area];
+  return (
+    area === 'account' ||
+    (staffKinds(names).some((kind) => areas[kind].includes(area)) &&
+      (!permission || permissions.includes(permission)))
+  );
 }
-export function landingPage(names: readonly string[]): string {
-  const kinds = staffKinds(names);
-  if (kinds.includes('owner')) return '/manage/dashboard';
-  if (kinds.includes('receptionist')) return '/manage/orders';
-  if (kinds.includes('sewer') || kinds.includes('installer')) return '/employee/work';
+export function landingPage(names: readonly string[], permissions: readonly string[]): string {
+  if (canAccess(names, 'dashboard', permissions)) return '/manage/dashboard';
+  if (canAccess(names, 'orders', permissions)) return '/manage/orders';
+  if (canAccess(names, 'work', permissions)) return '/employee/work';
   return '/manage/account';
 }

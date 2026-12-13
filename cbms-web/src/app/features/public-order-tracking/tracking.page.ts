@@ -6,7 +6,7 @@ import { InvoiceRequest, PublicOrder } from '../../core/models/domain.models';
 import { errorMessage } from '../../core/error-message';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { ConfirmationService } from '../../shared/confirmation.service';
-import { TrackingApi } from './tracking.api';
+import { PublicOrderSummary, TrackingApi } from './tracking.api';
 
 @Component({
   selector: 'app-tracking-page',
@@ -72,7 +72,8 @@ export class TrackingPage {
   readonly error = signal('');
   readonly success = signal('');
   readonly searched = signal(false);
-  readonly orders = signal<PublicOrder[]>([]);
+  readonly orders = signal<PublicOrderSummary[]>([]);
+  readonly hasNext = signal(false);
   readonly selected = signal<PublicOrder | null>(null);
   readonly invoice = signal<InvoiceRequest | null>(null);
   readonly page = signal(0);
@@ -90,9 +91,10 @@ export class TrackingPage {
     this.invoice.set(null);
     try {
       const phone = this.phone.value;
-      const orders = await firstValueFrom(this.api.lookup(phone, page));
+      const result = await firstValueFrom(this.api.lookup(phone, page));
       this.lookupPhone = phone;
-      this.orders.set(orders);
+      this.orders.set(result.content);
+      this.hasNext.set(result.hasNext);
       this.page.set(page);
       this.searched.set(true);
     } catch (e) {
@@ -140,8 +142,14 @@ export class TrackingPage {
     this.busy.set(true);
     this.error.set('');
     try {
-      this.invoice.set(await firstValueFrom(this.api.requestInvoice(order.id, this.lookupPhone)));
-      this.success.set('Đã tiếp nhận yêu cầu xuất hóa đơn.');
+      const request = await firstValueFrom(this.api.requestInvoice(order.id, this.lookupPhone));
+      this.invoice.set(request);
+      if (request.status === 'ISSUED') {
+        this.success.set('Hóa đơn đã được xuất.');
+        this.selected.set(await firstValueFrom(this.api.detail(order.id, this.lookupPhone)));
+      } else {
+        this.success.set('Đã tiếp nhận yêu cầu xuất hóa đơn.');
+      }
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -152,6 +160,7 @@ export class TrackingPage {
     this.lookupPhone = '';
     this.phone.reset();
     this.orders.set([]);
+    this.hasNext.set(false);
     this.selected.set(null);
     this.invoice.set(null);
     this.searched.set(false);

@@ -27,6 +27,9 @@ export class OrderApi {
   address(id: string, customerAddressId: string) {
     return this.api.put<Order>(`/orders/${id}/address`, { customerAddressId });
   }
+  deletionEligibility(id: string) {
+    return this.api.get<boolean>(`/orders/${id}/deletable`);
+  }
   delete(id: string) {
     return this.api.delete(`/orders/${id}`);
   }

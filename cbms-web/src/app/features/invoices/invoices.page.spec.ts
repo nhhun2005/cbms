@@ -5,6 +5,8 @@ import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { testInvoice, testOrder, testRequestPage } from '../../testing/fixtures';
 import { ConfirmationService } from '../../shared/confirmation.service';
+import { provideRouter } from '@angular/router';
+import { SessionService } from '../auth/session.service';
 import { InvoicesPage } from './invoices.page';
 describe('invoice issuance integration', () => {
   let page: InvoicesPage;
@@ -13,7 +15,15 @@ describe('invoice issuance integration', () => {
   const base = environment.apiBaseUrl;
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    TestBed.inject(SessionService).user.set({
+      id: 'owner',
+      name: 'Kiểm thử',
+      phone: '0900000001',
+      status: 'WORKING',
+      roles: ['OWNER'],
+      permissions: ['READ_INVOICES', 'WRITE_INVOICES', 'READ_ORDERS'],
     });
     page = TestBed.createComponent(InvoicesPage).componentInstance;
     http = TestBed.inject(HttpTestingController);
@@ -26,23 +36,18 @@ describe('invoice issuance integration', () => {
       TestBed.resetTestingModule();
     }
   });
-  it('requires a pending request and completed order, and excludes already issued orders', () => {
-    const request = {
-      id: 'request',
-      orderId: testOrder.id,
-      requestedAt: '',
-      status: 'PENDING' as const,
-      invoiceId: null,
-    };
+  it('offers direct issuance only for completed orders without an invoice', () => {
     page.orders.set([testOrder]);
-    expect(page.eligible(request)).toBe(false);
+    expect(page.eligibleOrders()).toEqual([]);
     page.orders.set([{ ...testOrder, status: 'COMPLETED' }]);
-    expect(page.eligible(request)).toBe(true);
+    page.chooseOrder(testOrder.id);
+    expect(page.issuanceOrderId()).toBe(testOrder.id);
     page.invoices.set([testInvoice]);
-    expect(page.eligible(request)).toBe(false);
+    expect(page.eligibleOrders()).toEqual([]);
   });
   it('sends only custom price when updating and displays server-calculated totals', async () => {
     page.orders.set([{ ...testOrder, status: 'COMPLETED' }]);
+    page.invoices.set([testInvoice]);
     page.detail(testInvoice);
     page.editing.set(true);
     page.mode.set('custom');
@@ -57,7 +62,9 @@ describe('invoice issuance integration', () => {
     http
       .expectOne(`${base}/invoices`)
       .flush({ data: [{ ...testInvoice, total: 99, discount: 10 }] });
-    http.expectOne(`${base}/orders`).flush({ data: [{ ...testOrder, status: 'COMPLETED' }] });
+    http
+      .expectOne(`${base}/orders?status=COMPLETED`)
+      .flush({ data: [{ ...testOrder, status: 'COMPLETED' }] });
     http.expectOne(`${base}/invoice-requests?page=0&size=20`).flush({ data: testRequestPage });
     await save;
     expect(page.selected()?.total).toBe(99);

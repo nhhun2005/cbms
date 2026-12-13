@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { SessionService } from '../auth/session.service';
 import { OrderApi } from './order.api';
 import { EmployeeApi } from '../employees/employee.api';
 import { CustomerApi } from '../customers/customer.api';
@@ -27,6 +28,7 @@ export class OrdersPage implements OnInit {
   readonly page = signal(0);
   readonly query = signal('');
   readonly labels = statusLabels;
+  readonly session = inject(SessionService);
   readonly statuses = Object.entries(statusLabels);
   readonly form = new FormGroup({
     query: new FormControl('', { nonNullable: true }),
@@ -54,8 +56,12 @@ export class OrdersPage implements OnInit {
   async loadFilters(): Promise<void> {
     try {
       const [customers, users] = await Promise.all([
-        firstValueFrom(this.customerApi.list()),
-        firstValueFrom(this.staffApi.list()),
+        this.session.has('READ_CUSTOMERS')
+          ? firstValueFrom(this.customerApi.list())
+          : Promise.resolve([]),
+        this.session.has('READ_EMPLOYEES')
+          ? firstValueFrom(this.staffApi.assignable())
+          : Promise.resolve([]),
       ]);
       this.customers.set(customers);
       this.users.set(users);

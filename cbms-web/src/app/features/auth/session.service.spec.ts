@@ -15,7 +15,7 @@ describe('cookie session integration', () => {
     phone: '0901234567',
     status: 'WORKING',
     roles: ['SEWER'],
-    permissions: [],
+    permissions: ['READ_ORDERS'],
   };
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -68,8 +68,7 @@ describe('cookie session integration', () => {
     http
       .expectOne(`${base}/csrf`)
       .flush({ data: { token: 'csrf-test', headerName: 'X-XSRF-TOKEN' }, message: 'ok' });
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
     const request = http.expectOne(`${base}/login`);
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-test');
@@ -85,8 +84,7 @@ describe('cookie session integration', () => {
     const logout = service.logout();
     const result = expect(logout).rejects.toMatchObject({ status: 500 });
     http.expectOne(`${base}/csrf`).flush({ data: { token: 'token', headerName: 'X-XSRF-TOKEN' } });
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
     http.expectOne(`${base}/logout`).flush({}, { status: 500, statusText: 'error' });
     await result;
     expect(service.user()).toEqual(user);

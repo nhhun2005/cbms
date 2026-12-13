@@ -87,7 +87,7 @@ export class AccountPage {
     this.error.set('');
     try {
       const v = this.form.getRawValue();
-      await firstValueFrom(this.api.updateName(user.id, v.name.trim(), v.password));
+      await firstValueFrom(this.api.updateOwnName(v.name.trim(), v.password));
       this.session.user.set({ ...user, name: v.name.trim() });
       this.form.controls.password.reset();
       this.success.set('Đã cập nhật họ tên.');

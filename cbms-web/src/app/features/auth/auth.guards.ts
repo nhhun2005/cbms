@@ -27,7 +27,11 @@ export const areaGuard: CanActivateChildFn = async (route, state) => {
   if (!session.authenticated())
     return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
   const area = route.data['area'] as WorkspaceArea | undefined;
-  return !area || session.can(area) || router.createUrlTree([session.landing()]);
+  const permissions = (route.data['permissions'] as string[] | undefined) ?? [];
+  return (
+    ((!area || session.can(area)) && permissions.every((permission) => session.has(permission))) ||
+    router.createUrlTree([session.landing()])
+  );
 };
 
 export function safeReturnUrl(url: string | null): string | null {

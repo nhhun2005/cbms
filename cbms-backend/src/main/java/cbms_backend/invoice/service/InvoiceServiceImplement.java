@@ -11,8 +11,6 @@ import cbms_backend.invoice.dto.InvoiceResponse;
 import cbms_backend.invoice.dto.UpdateInvoiceRequest;
 import cbms_backend.invoice.entity.Invoice;
 import cbms_backend.invoice.repository.InvoiceRepository;
-import cbms_backend.invoice.request.InvoiceRequestRepository;
-import cbms_backend.material.entity.StockMovement;
 import cbms_backend.material.entity.StockMovementType;
 import cbms_backend.material.repository.StockMovementRepository;
 import cbms_backend.order.entity.Order;
@@ -25,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,7 +32,6 @@ import java.util.UUID;
 public class InvoiceServiceImplement implements InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
-    private final InvoiceRequestRepository invoiceRequestRepository;
     private final OrderRepository orderRepository;
     private final StockMovementRepository stockMovementRepository;
     private final TaxConfig taxConfig;
@@ -41,63 +39,31 @@ public class InvoiceServiceImplement implements InvoiceService {
     @Override
     @Transactional
     public ApiResponse<InvoiceResponse> createInvoice(CreateInvoiceRequest request) {
-        Order order = findOrderForIssuance(request.orderId());
-
-        double subtotal = round(calculateOrderSubtotal(request.orderId()));
-        double taxRate = taxConfig.getTaxRate();
-        double grossTotal = round(subtotal * (1.0 + taxRate));
-
-        double discount = round(request.discount() != null ? request.discount() : 0.0);
-        if (discount < 0.0 || discount > 100.0) {
-            throw new IllegalArgumentException("Discount must be between 0 and 100 percent");
-        }
-
-        double total = round(grossTotal * (1.0 - (discount / 100.0)));
-
-        Invoice invoice = new Invoice();
-        invoice.setOrder(order);
-        invoice.setCustomer(order.getCustomer());
-        invoice.setSubtotal(subtotal);
-        invoice.setTaxRate(taxRate);
-        invoice.setDiscount(discount);
-        invoice.setTotal(total);
-        invoice.setIssuedAt(Instant.now());
-
-        Invoice saved = invoiceRepository.save(invoice);
-        return ApiResponse.success(InvoiceResponse.fromEntity(saved), "Invoice created successfully");
+        return issue(request.orderId(), request.discount(), null, "Invoice created successfully");
     }
 
     @Override
     @Transactional
     public ApiResponse<InvoiceResponse> createCustomPriceInvoice(CreateCustomPriceInvoiceRequest request) {
-        Order order = findOrderForIssuance(request.orderId());
+        return issue(request.orderId(), null, request.customPrice(), "Invoice with custom price created successfully");
+    }
 
-        double subtotal = round(calculateOrderSubtotal(request.orderId()));
+    private ApiResponse<InvoiceResponse> issue(UUID orderId, Double discount, Double customPrice, String message) {
+        Order order = findOrderForIssuance(orderId);
+        BigDecimal subtotal = money(calculateOrderSubtotal(orderId));
         double taxRate = taxConfig.getTaxRate();
-        double grossTotal = round(subtotal * (1.0 + taxRate));
-
-        double customPrice = round(request.customPrice());
-        if (customPrice < 0.0) {
-            throw new IllegalArgumentException("Custom price cannot be negative");
-        }
-        if (customPrice > grossTotal) {
-            throw new IllegalArgumentException("Custom price (" + customPrice + ") cannot exceed standard total (" + grossTotal + ")");
-        }
-
-        double discount = grossTotal == 0.0 ? 0.0 : round(((grossTotal - customPrice) / grossTotal) * 100.0);
-        double total = customPrice;
+        Pricing pricing = price(subtotal, taxRate, discount, customPrice);
 
         Invoice invoice = new Invoice();
         invoice.setOrder(order);
         invoice.setCustomer(order.getCustomer());
-        invoice.setSubtotal(subtotal);
+        invoice.setSubtotal(asAmount(subtotal));
         invoice.setTaxRate(taxRate);
-        invoice.setDiscount(discount);
-        invoice.setTotal(total);
-        invoice.setIssuedAt(Instant.now());
+        invoice.setDiscount(pricing.discount());
+        invoice.setTotal(asAmount(pricing.total()));
+        invoice.setIssuedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
 
-        Invoice saved = invoiceRepository.save(invoice);
-        return ApiResponse.success(InvoiceResponse.fromEntity(saved), "Invoice with custom price created successfully");
+        return ApiResponse.success(InvoiceResponse.fromEntity(invoiceRepository.save(invoice)), message);
     }
 
     @Override
@@ -128,44 +94,10 @@ public class InvoiceServiceImplement implements InvoiceService {
             throw new IllegalArgumentException("Cannot specify both discount and custom price");
         }
 
-        UUID orderId = order != null ? order.getId() : null;
-        if (orderId == null) {
-            throw new IllegalStateException("Invoice is not associated with an order");
-        }
-
-        double subtotal = round(calculateOrderSubtotal(orderId));
-        double taxRate = taxConfig.getTaxRate();
-        double grossTotal = round(subtotal * (1.0 + taxRate));
-
-        double discount;
-        double total;
-
-        if (request.customPrice() != null) {
-            double customPrice = round(request.customPrice());
-            if (customPrice < 0.0) {
-                throw new IllegalArgumentException("Custom price cannot be negative");
-            }
-            if (customPrice > grossTotal) {
-                throw new IllegalArgumentException("Custom price (" + customPrice + ") cannot exceed standard total (" + grossTotal + ")");
-            }
-            discount = grossTotal == 0.0 ? 0.0 : round(((grossTotal - customPrice) / grossTotal) * 100.0);
-            total = customPrice;
-        } else {
-            discount = round(request.discount() != null ? request.discount() : 0.0);
-            if (discount < 0.0 || discount > 100.0) {
-                throw new IllegalArgumentException("Discount must be between 0 and 100 percent");
-            }
-            total = round(grossTotal * (1.0 - (discount / 100.0)));
-        }
-
-        if (order.getCustomer() != null) {
-            invoice.setCustomer(order.getCustomer());
-        }
-        invoice.setSubtotal(subtotal);
-        invoice.setTaxRate(taxRate);
-        invoice.setDiscount(discount);
-        invoice.setTotal(total);
-        invoice.setIssuedAt(Instant.now());
+        Pricing pricing = price(BigDecimal.valueOf(invoice.getSubtotal()), invoice.getTaxRate(),
+                request.discount(), request.customPrice());
+        invoice.setDiscount(pricing.discount());
+        invoice.setTotal(asAmount(pricing.total()));
 
         Invoice saved = invoiceRepository.save(invoice);
         return ApiResponse.success(InvoiceResponse.fromEntity(saved), "Invoice updated successfully");
@@ -219,30 +151,52 @@ public class InvoiceServiceImplement implements InvoiceService {
         if (invoiceRepository.existsByOrderId(orderId)) {
             throw new InvoiceAlreadyExistsException("Invoice already exists for order " + orderId);
         }
-        if (invoiceRequestRepository.findByOrderId(orderId).isEmpty()) {
-            throw new IllegalArgumentException("Invoice issuance requires a customer invoice request");
-        }
         return order;
     }
 
-    private double calculateOrderSubtotal(UUID orderId) {
-        List<StockMovement> outMovements = stockMovementRepository.findByOrderIdAndTypeWithMaterial(
-                orderId, StockMovementType.OUT
-        );
-
-        return outMovements.stream()
-                .mapToDouble(sm -> {
-                    double quantity = sm.getQuantity() != null ? sm.getQuantity() : 0.0;
-                    double price = (sm.getMaterial() != null && sm.getMaterial().getPrice() != null)
-                            ? sm.getMaterial().getPrice() : 0.0;
-                    return quantity * price;
-                })
-                .sum();
+    private BigDecimal calculateOrderSubtotal(UUID orderId) {
+        return stockMovementRepository.findByOrderIdAndTypeWithMaterial(orderId, StockMovementType.OUT).stream()
+                .map(movement -> number(movement.getQuantity()).multiply(
+                        number(movement.getMaterial() == null ? null : movement.getMaterial().getPrice())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private double round(double value) {
-        return BigDecimal.valueOf(value)
-                .setScale(2, RoundingMode.HALF_UP)
-                .doubleValue();
+    private Pricing price(BigDecimal subtotal, double taxRate, Double discount, Double customPrice) {
+        BigDecimal gross = money(subtotal.multiply(BigDecimal.ONE.add(number(taxRate))));
+        if (customPrice != null) {
+            BigDecimal custom = number(customPrice);
+            if (custom.signum() < 0) throw new IllegalArgumentException("Custom price cannot be negative");
+            if (custom.compareTo(gross) > 0) {
+                throw new IllegalArgumentException("Custom price (" + custom + ") cannot exceed standard total (" + gross + ")");
+            }
+            BigDecimal total = money(custom);
+            double ratio = gross.signum() == 0 ? 0 : gross.subtract(total).movePointRight(2)
+                    .divide(gross, 2, RoundingMode.HALF_UP).doubleValue();
+            return new Pricing(ratio, total);
+        }
+        BigDecimal rate = number(discount);
+        if (rate.signum() < 0 || rate.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException("Discount must be between 0 and 100 percent");
+        }
+        BigDecimal roundedRate = money(rate);
+        return new Pricing(roundedRate.doubleValue(), money(gross.multiply(BigDecimal.ONE.subtract(roundedRate.movePointLeft(2)))));
     }
+
+    private BigDecimal number(Double value) {
+        if (value == null) return BigDecimal.ZERO;
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Giá trị hóa đơn phải là số hữu hạn.");
+        return BigDecimal.valueOf(value);
+    }
+
+    private double asAmount(BigDecimal amount) {
+        double value = amount.doubleValue();
+        if (!Double.isFinite(value)) throw new IllegalArgumentException("Giá trị hóa đơn vượt giới hạn.");
+        return value;
+    }
+
+    private BigDecimal money(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private record Pricing(double discount, BigDecimal total) {}
 }

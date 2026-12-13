@@ -16,7 +16,10 @@ public record StockMovementResponse(
         StockMovementType type,
         Double quantity,
         Double currentMaterialQuantity,
-        Instant createdAt
+        Instant createdAt,
+        String reason,
+        UUID correctedBy,
+        Instant voidedAt
 ) {
     public static StockMovementResponse fromEntity(StockMovement movement) {
         if (movement == null) {
@@ -32,7 +35,10 @@ public record StockMovementResponse(
                 movement.getType(),
                 movement.getQuantity(),
                 movement.getMaterial() != null ? movement.getMaterial().getQuantity() : null,
-                movement.getCreatedAt()
+                movement.getCreatedAt(),
+                movement.getReason(),
+                movement.getCorrectedBy(),
+                movement.getVoidedAt()
         );
     }
 }

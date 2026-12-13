@@ -55,7 +55,7 @@ public class PermissionServiceImplement implements PermissionService {
     @Override
     @Transactional
     public ApiResponse<Void> deletePermission(UUID id) {
-        Permission permission = permissionRepository.findById(id)
+        Permission permission = permissionRepository.lockById(id)
                 .orElseThrow(() -> new PermissionNotExistsException("Permission does not exist"));
 
         if (permissionRepository.countRolesByPermissionId(id) > 0) {

@@ -7,6 +7,12 @@ export class EmployeeApi {
   list() {
     return this.api.get<User[]>('/users');
   }
+  assignable() {
+    return this.api.get<User[]>('/users/assignable');
+  }
+  updateOwnName(name: string, password: string) {
+    return this.api.patch<null>('/auth/me/name', { name, password });
+  }
   updateName(id: string, name: string, password: string) {
     return this.api.patch<null>(`/users/${id}`, { name, password });
   }
@@ -15,6 +21,9 @@ export class EmployeeApi {
   }
   invite(name: string, phone: string, roleIds: string[]) {
     return this.api.post<Invitation>('/invitations', { name, phone, roleIds });
+  }
+  roleOptions() {
+    return this.api.get<Role[]>('/users/role-options');
   }
   roles() {
     return this.api.get<Role[]>('/roles');

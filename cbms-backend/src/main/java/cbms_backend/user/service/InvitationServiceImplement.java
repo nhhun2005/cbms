@@ -1,6 +1,9 @@
 package cbms_backend.user.service;
 
-import cbms_backend.core.exception.*;
+import cbms_backend.core.exception.InvalidInvitationTokenException;
+import cbms_backend.core.exception.InvitationTokenExpiredException;
+import cbms_backend.core.exception.RoleNotExistsException;
+import cbms_backend.core.exception.UserAlreadyExistsException;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.user.dto.get_user.GetUserResponse;
 import cbms_backend.user.dto.invitation.AcceptInvitationRequest;
@@ -8,10 +11,11 @@ import cbms_backend.user.dto.invitation.CreateInvitationRequest;
 import cbms_backend.user.dto.invitation.CreateInvitationResponse;
 import cbms_backend.user.dto.invitation.VerifyInvitationResponse;
 import cbms_backend.user.entity.Role;
+import cbms_backend.user.entity.StaffInvitation;
 import cbms_backend.user.entity.User;
 import cbms_backend.user.entity.UserStatus;
-import cbms_backend.user.model.InvitationPayload;
 import cbms_backend.user.repository.RoleRepository;
+import cbms_backend.user.repository.StaffInvitationRepository;
 import cbms_backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,15 +23,21 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class InvitationServiceImplement implements InvitationService {
-    private final InvitationTokenStore tokenStore;
+    private final StaffInvitationRepository invitations;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
@@ -39,99 +49,90 @@ public class InvitationServiceImplement implements InvitationService {
     private int ttlHours;
 
     @Override
+    @Transactional
     public ApiResponse<CreateInvitationResponse> createInvitation(CreateInvitationRequest request) {
-        String phone = request.phone().trim();
-        if (userRepository.existsByPhone(phone)) {
-            throw new UserAlreadyExistsException("Phone number already exists");
-        }
-
-        if (request.roleIds() != null && !request.roleIds().isEmpty()) {
-            List<Role> roles = roleRepository.findAllById(request.roleIds());
-            if (roles.size() != request.roleIds().size()) {
-                Set<UUID> foundIds = roles.stream().map(Role::getId).collect(Collectors.toSet());
-                Set<UUID> missingIds = new HashSet<>(request.roleIds());
-                missingIds.removeAll(foundIds);
-                throw new RoleNotExistsException("Roles not found with IDs: " + missingIds);
-            }
-        }
+        String phone = request.phone().strip();
+        assertPhoneAvailable(phone);
+        requireRoles(request.roleIds());
 
         String token = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
-        Instant now = Instant.now();
-        Instant expiresAt = now.plus(ttlHours, ChronoUnit.HOURS);
-
-        InvitationPayload payload = new InvitationPayload(
-                token,
-                request.name().trim(),
-                phone,
-                request.roleIds(),
-                now,
-                expiresAt
-        );
-
-        tokenStore.save(payload);
+        Instant expiresAt = Instant.now().plus(ttlHours, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS);
+        String roleIds = request.roleIds().stream().map(UUID::toString).sorted().collect(Collectors.joining(","));
+        invitations.replaceForPhone(phone, hash(token), request.name().strip(), roleIds, expiresAt);
+        // The upsert may have waited for a concurrent acceptance of a previous invitation.
+        assertPhoneAvailable(phone);
 
         String delimiter = frontendUrl.contains("?") ? "&" : "?";
         String invitationUrl = frontendUrl + delimiter + "token=" + token;
-
-        CreateInvitationResponse response = new CreateInvitationResponse(token, invitationUrl, expiresAt);
-        return ApiResponse.success(response, "Invitation link created successfully");
+        return ApiResponse.success(new CreateInvitationResponse(token, invitationUrl, expiresAt),
+                "Invitation link created successfully");
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ApiResponse<VerifyInvitationResponse> verifyInvitation(String token) {
-        if (token == null || token.isBlank()) {
-            throw new InvalidInvitationTokenException("Invitation token is required");
-        }
-
-        InvitationPayload payload = tokenStore.get(token);
-        if (payload == null) {
-            throw new InvalidInvitationTokenException("Invalid invitation token");
-        }
-
-        if (payload.isExpired()) {
-            tokenStore.remove(token);
-            throw new InvitationTokenExpiredException("Invitation link has expired");
-        }
-
-        VerifyInvitationResponse response = new VerifyInvitationResponse(
-                payload.name(),
-                payload.phone(),
-                payload.expiresAt()
-        );
-        return ApiResponse.success(response, "Invitation token is valid");
+        var invitation = invitations.findByTokenHash(hash(token)).orElseThrow(InvitationServiceImplement::invalidLink);
+        assertUnexpired(invitation);
+        assertPhoneAvailable(invitation.getPhone());
+        requireRoles(invitation.roleIdentifiers());
+        return ApiResponse.success(new VerifyInvitationResponse(invitation.getName(), invitation.getPhone(),
+                invitation.getExpiresAt()), "Invitation token is valid");
     }
 
     @Override
     @Transactional
     public ApiResponse<GetUserResponse> acceptInvitation(AcceptInvitationRequest request) {
-        String token = request.token().trim();
-        InvitationPayload payload = tokenStore.remove(token);
-        if (payload == null) {
-            throw new InvalidInvitationTokenException("Invalid or already used invitation token");
-        }
-
-        if (payload.isExpired()) {
-            throw new InvitationTokenExpiredException("Invitation link has expired");
-        }
-
-        if (userRepository.existsByPhone(payload.phone())) {
-            throw new UserAlreadyExistsException("Phone number already exists");
-        }
+        var invitation = invitations.lockByTokenHash(hash(request.token())).orElseThrow(InvitationServiceImplement::invalidLink);
+        assertUnexpired(invitation);
+        assertPhoneAvailable(invitation.getPhone());
+        List<Role> roles = requireRoles(invitation.roleIdentifiers());
 
         User user = new User();
-        user.setName(payload.name());
-        user.setPhone(payload.phone());
+        user.setName(invitation.getName());
+        user.setPhone(invitation.getPhone());
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setStatus(UserStatus.WORKING);
-
-        if (payload.roleIds() != null && !payload.roleIds().isEmpty()) {
-            List<Role> roles = roleRepository.findAllById(payload.roleIds());
-            for (Role role : roles) {
-                user.addRole(role);
-            }
-        }
+        roles.forEach(user::addRole);
 
         User saved = userRepository.save(user);
+        invitations.delete(invitation);
         return ApiResponse.success(GetUserResponse.fromEntity(saved), "Account created successfully");
+    }
+
+    private void assertPhoneAvailable(String phone) {
+        if (userRepository.existsByPhone(phone)) {
+            throw new UserAlreadyExistsException("Phone number already exists");
+        }
+    }
+
+    private List<Role> requireRoles(Set<UUID> roleIds) {
+        if (roleIds == null || roleIds.isEmpty()) {
+            throw new IllegalArgumentException("Phải chọn ít nhất một vai trò.");
+        }
+        List<Role> roles = roleRepository.findAllById(roleIds);
+        if (roles.size() != roleIds.size()) {
+            throw new RoleNotExistsException("Vai trò trong lời mời không còn tồn tại.");
+        }
+        return roles;
+    }
+
+    private void assertUnexpired(StaffInvitation invitation) {
+        if (!Instant.now().isBefore(invitation.getExpiresAt())) {
+            throw new InvitationTokenExpiredException("Invitation link has expired");
+        }
+    }
+
+    private static InvalidInvitationTokenException invalidLink() {
+        return new InvalidInvitationTokenException("Invalid or already used invitation token");
+    }
+
+    private static String hash(String token) {
+        if (token == null || token.isBlank()) throw invalidLink();
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.strip().getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
     }
 }

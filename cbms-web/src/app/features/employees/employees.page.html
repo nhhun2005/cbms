@@ -3,7 +3,9 @@
     <h1>Nhân viên và tài khoản</h1>
     <p>Quản lý thông tin và lời mời đăng ký</p>
   </div>
-  <button (click)="inviteOpen.set(!inviteOpen())" [disabled]="busy()">Tạo lời mời</button>
+  @if (canManageStaff()) {
+    <button (click)="inviteOpen.set(!inviteOpen())" [disabled]="busy()">Tạo lời mời</button>
+  }
 </header>
 @if (error()) {
   <p class="notice error" role="alert">
@@ -14,7 +16,7 @@
 @if (success()) {
   <p class="notice success" role="status">{{ success() }}</p>
 }
-@if (inviteOpen()) {
+@if (canManageStaff() && inviteOpen()) {
   <form class="card" [formGroup]="form" (ngSubmit)="invite()">
     <h2>Tạo liên kết mời nhân viên</h2>
     <div class="form-grid">
@@ -128,17 +130,23 @@
               <td>{{ u.status === 'WORKING' ? 'Đang làm' : 'Nghỉ việc' }}</td>
               <td>
                 <div class="actions">
-                  <button class="secondary" (click)="editName(u)" [disabled]="busy()">
-                    Sửa tên</button
-                  ><button
-                    class="ghost"
-                    (click)="roleUser.set(u); roleId.reset()"
-                    [disabled]="busy()"
-                  >
-                    Vai trò</button
-                  ><button class="ghost" (click)="toggle(u)" [disabled]="busy()">
-                    {{ u.status === 'WORKING' ? 'Nghỉ việc' : 'Đi làm lại' }}
-                  </button>
+                  @if (canManageStaff()) {
+                    <button class="secondary" (click)="editName(u)" [disabled]="busy()">
+                      Sửa tên
+                    </button>
+                    <button class="ghost" (click)="toggle(u)" [disabled]="busy()">
+                      {{ u.status === 'WORKING' ? 'Ghi nhận nghỉ việc' : 'Kích hoạt lại' }}
+                    </button>
+                  }
+                  @if (canAssignRoles()) {
+                    <button
+                      class="ghost"
+                      (click)="roleUser.set(u); roleId.reset()"
+                      [disabled]="busy()"
+                    >
+                      Vai trò
+                    </button>
+                  }
                 </div>
               </td>
             </tr>

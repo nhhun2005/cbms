@@ -6,6 +6,7 @@ import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { testMaterial } from '../../testing/fixtures';
 import { MaterialsPage } from './materials.page';
+import { SessionService } from '../auth/session.service';
 describe('material editing integration', () => {
   let page: MaterialsPage;
   let http: HttpTestingController;
@@ -13,6 +14,14 @@ describe('material editing integration', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    TestBed.inject(SessionService).user.set({
+      id: 'owner',
+      name: 'Kiểm thử',
+      phone: '0900000001',
+      status: 'WORKING',
+      roles: ['OWNER'],
+      permissions: ['READ_INVENTORY', 'WRITE_INVENTORY'],
     });
     page = TestBed.createComponent(MaterialsPage).componentInstance;
     http = TestBed.inject(HttpTestingController);

@@ -7,6 +7,7 @@ import { Material } from '../../core/models/domain.models';
 import { errorMessage } from '../../core/error-message';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { nonBlank, nonNegativeNumber } from '../../shared/validators';
+import { SessionService } from '../auth/session.service';
 import { InventoryApi } from './inventory.api';
 
 @Component({
@@ -16,6 +17,10 @@ import { InventoryApi } from './inventory.api';
 })
 export class MaterialsPage implements OnInit {
   private readonly api = inject(InventoryApi);
+  private readonly session = inject(SessionService);
+  readonly canEdit = computed(
+    () => this.session.managesOrders() && this.session.has('WRITE_INVENTORY'),
+  );
   private readonly confirm = inject(ConfirmationService);
   readonly materials = signal<Material[]>([]);
   readonly usedMaterialIds = signal(new Set<string>());
@@ -24,6 +29,7 @@ export class MaterialsPage implements OnInit {
   readonly error = signal('');
   readonly success = signal('');
   readonly editing = signal<Material | null>(null);
+  readonly selectedMaterial = signal<Material | null>(null);
   readonly opened = signal(false);
   readonly correction = signal<Material | null>(null);
   readonly query = signal('');
@@ -56,6 +62,10 @@ export class MaterialsPage implements OnInit {
     Validators.required,
     nonNegativeNumber,
   ]);
+  readonly correctionReason = new FormControl('', {
+    nonNullable: true,
+    validators: [nonBlank, Validators.maxLength(255)],
+  });
   ngOnInit(): void {
     void this.load();
   }
@@ -81,6 +91,7 @@ export class MaterialsPage implements OnInit {
     this.page.set(0);
   }
   edit(material?: Material): void {
+    if (!this.canEdit()) return;
     this.editing.set(material ?? null);
     this.opened.set(true);
     this.form.reset({
@@ -92,7 +103,7 @@ export class MaterialsPage implements OnInit {
     });
   }
   async save(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || !this.canEdit()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -124,15 +135,18 @@ export class MaterialsPage implements OnInit {
     }
   }
   correct(material: Material): void {
+    if (!this.canEdit()) return;
     this.correction.set(material);
+    this.correctionReason.reset();
     this.quantity.setValue(material.quantity);
     this.quantity.markAsUntouched();
   }
   async saveCorrection(): Promise<void> {
     const material = this.correction();
-    if (!material || this.busy()) return;
-    if (this.quantity.invalid) {
+    if (!material || this.busy() || !this.canEdit()) return;
+    if (this.quantity.invalid || this.correctionReason.invalid) {
       this.quantity.markAsTouched();
+      this.correctionReason.markAsTouched();
       return;
     }
     if (
@@ -147,14 +161,11 @@ export class MaterialsPage implements OnInit {
     this.error.set('');
     try {
       await firstValueFrom(
-        this.api.updateMaterial(material.id, {
-          name: material.name,
-          unit: material.unit,
-          description: material.description,
-          price: material.price,
-          imageUrl: material.imageUrl,
-          quantity: this.quantity.value,
-        }),
+        this.api.correctStock(
+          material.id,
+          this.quantity.value!,
+          this.correctionReason.value.trim(),
+        ),
       );
       this.correction.set(null);
       this.success.set('Đã điều chỉnh số lượng tồn.');
@@ -166,6 +177,7 @@ export class MaterialsPage implements OnInit {
     }
   }
   async remove(material: Material): Promise<void> {
+    if (!this.canEdit()) return;
     if (this.busy() || this.usedMaterialIds().has(material.id)) return;
     if (
       !(await this.confirm.ask(

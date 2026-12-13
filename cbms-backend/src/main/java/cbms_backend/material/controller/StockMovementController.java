@@ -1,6 +1,7 @@
 package cbms_backend.material.controller;
 
 import cbms_backend.core.util.ApiResponse;
+import cbms_backend.auth.service.StaffAccess;
 import cbms_backend.material.dto.create_stock_in.CreateStockInRequest;
 import cbms_backend.material.dto.create_stock_out.CreateStockOutRequest;
 import cbms_backend.material.dto.get_stock_movement.StockMovementResponse;
@@ -10,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,11 +37,11 @@ public class StockMovementController {
 
     @PostMapping("/out")
     public ResponseEntity<ApiResponse<StockMovementResponse>> recordStockOut(
-            @Valid @RequestBody CreateStockOutRequest request
+            @Valid @RequestBody CreateStockOutRequest request, Authentication authentication
     ) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(stockMovementService.recordStockOut(request));
+                .body(stockMovementService.recordStockOut(request, StaffAccess.require(authentication)));
     }
 
     @GetMapping(value = {"", "/history"})

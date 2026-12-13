@@ -60,7 +60,6 @@ export interface Order {
 export interface OrderInput {
   customerId: string;
   customerAddressId: string;
-  creatorUserId: string;
   curtains: CurtainInput[];
 }
 export interface User {
@@ -114,7 +113,10 @@ export interface Movement {
   supplierId: string | null;
   supplierName: string | null;
   orderId: string | null;
-  type: 'IN' | 'OUT';
+  type: 'IN' | 'OUT' | 'ADJUSTMENT';
+  reason?: string | null;
+  correctedBy?: string | null;
+  voidedAt?: string | null;
   quantity: number;
   currentMaterialQuantity: number;
   createdAt: string;

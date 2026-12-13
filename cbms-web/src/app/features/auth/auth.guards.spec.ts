@@ -58,7 +58,7 @@ describe('authenticated route guards', () => {
         phone: '0000000000',
         status: 'WORKING',
         roles: ['SEWER'],
-        permissions: [],
+        permissions: ['READ_ORDERS'],
       },
     });
     const target = (await result) as UrlTree;

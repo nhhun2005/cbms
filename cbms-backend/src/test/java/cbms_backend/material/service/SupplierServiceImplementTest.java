@@ -204,7 +204,7 @@ class SupplierServiceImplementTest {
         UUID id = UUID.randomUUID();
         Supplier supplier = new Supplier(id, "Supplier cần xóa", "0912345678");
 
-        when(supplierRepository.findById(id)).thenReturn(Optional.of(supplier));
+        when(supplierRepository.lockById(id)).thenReturn(Optional.of(supplier));
         when(stockMovementRepository.existsBySupplierId(id)).thenReturn(false);
 
         ApiResponse<Void> response = supplierService.deleteSupplier(id);
@@ -218,7 +218,7 @@ class SupplierServiceImplementTest {
     @DisplayName("deleteSupplier should throw SupplierNotExistsException when not found")
     void deleteSupplier_shouldThrow_whenNotFound() {
         UUID id = UUID.randomUUID();
-        when(supplierRepository.findById(id)).thenReturn(Optional.empty());
+        when(supplierRepository.lockById(id)).thenReturn(Optional.empty());
 
         assertThrows(SupplierNotExistsException.class, () -> supplierService.deleteSupplier(id));
         verify(supplierRepository, never()).delete(any());
@@ -230,7 +230,7 @@ class SupplierServiceImplementTest {
         UUID id = UUID.randomUUID();
         Supplier supplier = new Supplier(id, "Supplier đang dùng", "0912345678");
 
-        when(supplierRepository.findById(id)).thenReturn(Optional.of(supplier));
+        when(supplierRepository.lockById(id)).thenReturn(Optional.of(supplier));
         when(stockMovementRepository.existsBySupplierId(id)).thenReturn(true);
 
         SupplierInUseException exception = assertThrows(

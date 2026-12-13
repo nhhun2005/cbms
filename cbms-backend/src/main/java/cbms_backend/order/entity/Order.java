@@ -86,6 +86,11 @@ public class Order {
         assignment.setOrder(null);
     }
 
+    public boolean isAssigned(UUID userId, AssignmentRole role) {
+        return assignments.stream().anyMatch(assignment -> assignment.getRole() == role
+                && assignment.getUser() != null && userId.equals(assignment.getUser().getId()));
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

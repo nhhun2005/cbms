@@ -4,8 +4,10 @@
     <p>Danh mục vật tư và số lượng tồn hiện tại</p>
   </div>
   <div class="actions">
-    <a class="button secondary" routerLink="/manage/stock">Nhập / xuất kho</a
-    ><button (click)="edit()" [disabled]="busy()">Thêm vật tư</button>
+    <a class="button secondary" routerLink="/manage/stock">Giao dịch và lịch sử kho</a>
+    @if (canEdit()) {
+      <button (click)="edit()" [disabled]="busy()">Thêm vật tư</button>
+    }
   </div>
 </header>
 @if (error()) {
@@ -71,6 +73,13 @@
         <small class="field-error">Số lượng phải lớn hơn hoặc bằng 0.</small>
       }
     </div>
+    <div class="field">
+      <label for="correct-reason">Lý do sửa sai *</label>
+      <textarea id="correct-reason" [formControl]="correctionReason" maxlength="255"></textarea>
+      @if (correctionReason.touched && correctionReason.invalid) {
+        <small class="field-error">Nhập lý do sửa sai, tối đa 255 ký tự.</small>
+      }
+    </div>
     <div class="actions" style="margin-top: 20px">
       <button (click)="saveCorrection()" [disabled]="busy()">Lưu điều chỉnh</button
       ><button class="secondary" (click)="correction.set(null)" [disabled]="busy()">Hủy</button>
@@ -108,19 +117,22 @@
               <td>{{ m.price | currency: 'VND' : 'symbol' : '1.0-0' }}</td>
               <td>
                 <div class="actions">
-                  <button class="secondary" (click)="edit(m)" [disabled]="busy()">Sửa</button
-                  ><button class="ghost" (click)="correct(m)" [disabled]="busy()">
-                    Sửa sai tồn</button
-                  ><button
-                    class="ghost"
-                    (click)="remove(m)"
-                    [disabled]="busy() || usedMaterialIds().has(m.id)"
-                    [title]="
-                      usedMaterialIds().has(m.id) ? 'Vật tư đã có giao dịch kho' : 'Xóa vật tư'
-                    "
-                  >
-                    Xóa
-                  </button>
+                  <button class="secondary" (click)="selectedMaterial.set(m)">Chi tiết</button>
+                  @if (canEdit()) {
+                    <button class="secondary" (click)="edit(m)" [disabled]="busy()">Sửa</button
+                    ><button class="ghost" (click)="correct(m)" [disabled]="busy()">
+                      Sửa sai tồn</button
+                    ><button
+                      class="ghost"
+                      (click)="remove(m)"
+                      [disabled]="busy() || usedMaterialIds().has(m.id)"
+                      [title]="
+                        usedMaterialIds().has(m.id) ? 'Vật tư đã có giao dịch kho' : 'Xóa vật tư'
+                      "
+                    >
+                      Xóa
+                    </button>
+                  }
                 </div>
               </td>
             </tr>
@@ -145,3 +157,27 @@
     </div>
   }
 </section>
+
+@if (selectedMaterial(); as material) {
+  <section class="card">
+    <div class="page-header">
+      <h2>{{ material.name }}</h2>
+      <button class="secondary" (click)="selectedMaterial.set(null)">Đóng</button>
+    </div>
+    <p>
+      Mã vật tư <code>{{ material.id }}</code>
+    </p>
+    <p>{{ material.description }}</p>
+    <p>Tồn kho {{ material.quantity | number: '1.0-3' }} {{ material.unit }}</p>
+    <p>Đơn giá {{ material.price | currency: 'VND' : 'symbol' : '1.0-0' }}</p>
+    @if (material.imageUrl) {
+      <a
+        class="button secondary"
+        [href]="material.imageUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Xem ảnh vật tư</a
+      >
+    }
+  </section>
+}

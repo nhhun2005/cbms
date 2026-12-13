@@ -40,7 +40,7 @@ describe('API session boundary', () => {
       await response;
     }
   });
-  it('revalidates the cookie session before internal mutations and blocks an expired identity', async () => {
+  it('sends a CSRF header with internal mutations and clears a session rejected by the server', async () => {
     TestBed.inject(SessionService).user.set({
       id: 'session',
       name: 'Test',
@@ -52,10 +52,14 @@ describe('API session boundary', () => {
     const mutation = firstValueFrom(client.post(`${base}/orders`, {}));
     const assertion = expect(mutation).rejects.toMatchObject({ status: 401 });
     http
-      .expectOne(`${base}/auth/me`)
-      .flush({ message: 'expired' }, { status: 401, statusText: 'Unauthorized' });
+      .expectOne(`${base}/auth/csrf`)
+      .flush({ data: { token: 'token', headerName: 'X-XSRF-TOKEN' } });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const request = http.expectOne(`${base}/orders`);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('token');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ message: 'expired' }, { status: 401, statusText: 'Unauthorized' });
     await assertion;
-    http.expectNone(`${base}/orders`);
     expect(TestBed.inject(SessionService).user()).toBeNull();
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/login'], expect.any(Object));
   });
@@ -63,7 +67,7 @@ describe('API session boundary', () => {
     const response = firstValueFrom(
       client.post(`${base}/public/orders/lookup`, { phone: '0000000000' }),
     );
-    http.expectNone(`${base}/auth/me`);
+    http.expectNone(`${base}/auth/csrf`);
     const request = http.expectOne(`${base}/public/orders/lookup`);
     request.flush({ data: [] });
     await response;

@@ -2,6 +2,7 @@ package cbms_backend.user.service;
 
 import cbms_backend.core.exception.*;
 import cbms_backend.core.util.ApiResponse;
+import cbms_backend.order.repository.OrderAssignmentRepository;
 import cbms_backend.user.dto.create_account.CreateAccountRequest;
 import cbms_backend.user.dto.get_user.GetUserResponse;
 import cbms_backend.user.dto.role.AssignRolesRequest;
@@ -26,6 +27,7 @@ public class UserServiceImplement implements UserService {
     private final UserRepository repository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final OrderAssignmentRepository assignments;
 
     @Override
     @Transactional
@@ -61,7 +63,7 @@ public class UserServiceImplement implements UserService {
     @Override
     @Transactional
     public ApiResponse<Void> updateName(UUID id, UpdateNameRequest request) {
-        User user = repository.findById(id)
+        User user = repository.lockById(id)
                 .orElseThrow(() -> new UserNotExistsException("User does not exist"));
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
@@ -75,7 +77,7 @@ public class UserServiceImplement implements UserService {
     @Override
     @Transactional
     public ApiResponse<Void> disableUser(UUID id) {
-        User user = repository.findById(id)
+        User user = repository.lockById(id)
                 .orElseThrow(() -> new UserNotExistsException("User does not exist"));
 
         if (user.getStatus() == UserStatus.INACTIVE) {
@@ -83,6 +85,7 @@ public class UserServiceImplement implements UserService {
         }
 
         user.setStatus(UserStatus.INACTIVE);
+        user.setSessionVersion(user.getSessionVersion() + 1);
         repository.save(user);
 
         return ApiResponse.success("User disabled successfully");
@@ -91,7 +94,7 @@ public class UserServiceImplement implements UserService {
     @Override
     @Transactional
     public ApiResponse<Void> enableUser(UUID id) {
-        User user = repository.findById(id)
+        User user = repository.lockById(id)
                 .orElseThrow(() -> new UserNotExistsException("User does not exist"));
 
         if (user.getStatus() == UserStatus.WORKING) {
@@ -121,6 +124,21 @@ public class UserServiceImplement implements UserService {
                 .map(GetUserResponse::fromEntity)
                 .toList();
         return ApiResponse.success(users, "Users retrieved successfully");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<List<GetUserResponse>> getAssignableUsers() {
+        var users = repository.findAssignable(UserStatus.WORKING).stream().map(GetUserResponse::fromEntity)
+                .map(user -> new GetUserResponse(user.id(), user.name(), null, user.status(), user.roles())).toList();
+        return ApiResponse.success(users);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<List<RoleResponse>> getRoleOptions() {
+        return ApiResponse.success(roleRepository.findAll().stream()
+                .map(role -> new RoleResponse(role.getId(), role.getName(), Set.of())).toList());
     }
 
     @Override
@@ -203,6 +221,9 @@ public class UserServiceImplement implements UserService {
         User user = repository.findById(id)
                 .orElseThrow(() -> new UserNotExistsException("User does not exist"));
 
+        if (assignments.existsByUserId(id)) {
+            throw new ResourceInUseException("Nhân viên đã tham gia đơn hàng. Hãy cập nhật trạng thái nghỉ việc.");
+        }
         user.getRoles().clear();
         repository.delete(user);
         return ApiResponse.success("User deleted successfully");

@@ -13,6 +13,9 @@ export class InventoryApi {
   updateMaterial(id: string, input: MaterialInput) {
     return this.api.put<Material>(`/materials/${id}`, input);
   }
+  correctStock(id: string, quantity: number, reason: string) {
+    return this.api.patch<Material>(`/materials/${id}/stock-correction`, { quantity, reason });
+  }
   deleteMaterial(id: string) {
     return this.api.delete(`/materials/${id}`);
   }
@@ -37,6 +40,9 @@ export class InventoryApi {
     } = {},
   ) {
     return this.api.get<Movement[]>('/stock-movements/history', filters);
+  }
+  movement(id: string) {
+    return this.api.get<Movement>(`/stock-movements/${id}`);
   }
   stockIn(materialId: string, supplierId: string, quantity: number) {
     return this.api.post<Movement>('/stock-movements/in', { materialId, supplierId, quantity });

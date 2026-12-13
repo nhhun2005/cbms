@@ -3,6 +3,7 @@ package cbms_backend.customerportal.controller;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.customerportal.dto.CustomerOrderLookupRequest;
 import cbms_backend.customerportal.dto.CustomerOrderResponse;
+import cbms_backend.customerportal.dto.CustomerOrderPage;
 import cbms_backend.customerportal.service.CustomerPortalService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,13 @@ public class CustomerPortalController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(response);
+    }
+
+    @PostMapping("/lookup/page")
+    public ResponseEntity<ApiResponse<CustomerOrderPage>> lookupPage(@Valid @RequestBody CustomerOrderLookupRequest request,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(customerPortalService.lookupOrderPage(request.phone(), page, size));
     }
 
     @PostMapping("/{id}/lookup")

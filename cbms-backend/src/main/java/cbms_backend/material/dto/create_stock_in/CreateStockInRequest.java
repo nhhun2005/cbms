@@ -9,6 +9,7 @@ public record CreateStockInRequest(
         @NotNull(message = "Material ID must not be null")
         UUID materialId,
 
+        @NotNull(message = "Supplier ID must not be null")
         UUID supplierId,
 
         @NotNull(message = "Quantity must not be null")

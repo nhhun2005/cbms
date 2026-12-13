@@ -3,7 +3,9 @@
     <h1>Danh sách đơn hàng</h1>
     <p>Tìm kiếm và lọc theo khách hàng, trạng thái hoặc nhân viên</p>
   </div>
-  <a class="button" routerLink="/manage/orders/new">Tạo đơn hàng</a>
+  @if (session.has('WRITE_ORDERS') && session.has('READ_CUSTOMERS')) {
+    <a class="button" routerLink="/manage/orders/new">Tạo đơn hàng</a>
+  }
 </header>
 <form class="card" [formGroup]="form" (ngSubmit)="load()">
   <h2>Tìm kiếm đơn hàng</h2>

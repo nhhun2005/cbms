@@ -203,7 +203,7 @@ class RoleServiceImplementTest {
         role.setId(roleId);
         role.setName("TEMP_ROLE");
 
-        when(roleRepository.findById(roleId)).thenReturn(Optional.of(role));
+        when(roleRepository.lockById(roleId)).thenReturn(Optional.of(role));
         when(roleRepository.countUsersByRoleId(roleId)).thenReturn(0L);
 
         ApiResponse<Void> response = roleService.deleteRole(roleId);
@@ -217,7 +217,7 @@ class RoleServiceImplementTest {
     void deleteRole_shouldThrowException_whenRoleNotExists() {
         UUID roleId = UUID.randomUUID();
 
-        when(roleRepository.findById(roleId)).thenReturn(Optional.empty());
+        when(roleRepository.lockById(roleId)).thenReturn(Optional.empty());
 
         assertThrows(RoleNotExistsException.class, () -> roleService.deleteRole(roleId));
         verify(roleRepository, never()).delete(any(Role.class));
@@ -230,7 +230,7 @@ class RoleServiceImplementTest {
         role.setId(roleId);
         role.setName("IN_USE_ROLE");
 
-        when(roleRepository.findById(roleId)).thenReturn(Optional.of(role));
+        when(roleRepository.lockById(roleId)).thenReturn(Optional.of(role));
         when(roleRepository.countUsersByRoleId(roleId)).thenReturn(3L);
 
         assertThrows(cbms_backend.core.exception.RoleInUseException.class,

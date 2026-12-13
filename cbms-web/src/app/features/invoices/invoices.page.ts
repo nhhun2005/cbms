@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -7,6 +8,7 @@ import { errorMessage } from '../../core/error-message';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { nonNegativeNumber } from '../../shared/validators';
 import { OrderApi } from '../orders/order.api';
+import { SessionService } from '../auth/session.service';
 import { InvoiceApi } from './invoice.api';
 
 @Component({
@@ -18,6 +20,9 @@ export class InvoicesPage implements OnInit {
   private readonly api = inject(InvoiceApi);
   private readonly ordersApi = inject(OrderApi);
   private readonly confirm = inject(ConfirmationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly session = inject(SessionService);
+  readonly canWrite = computed(() => this.session.has('WRITE_INVOICES'));
   readonly invoices = signal<Invoice[]>([]);
   readonly orders = signal<Order[]>([]);
   readonly requests = signal<Page<InvoiceRequest> | null>(null);
@@ -28,7 +33,13 @@ export class InvoicesPage implements OnInit {
   readonly error = signal('');
   readonly success = signal('');
   readonly selected = signal<Invoice | null>(null);
-  readonly selectedRequest = signal<InvoiceRequest | null>(null);
+  readonly issuanceOrderId = signal<string | null>(null);
+  readonly orderChoice = new FormControl('', { nonNullable: true });
+  readonly eligibleOrders = computed(() => {
+    const issued = new Set(this.invoices().map((invoice) => invoice.orderId));
+    return this.orders().filter((order) => order.status === 'COMPLETED' && !issued.has(order.id));
+  });
+  private initialOrderId: string | null = null;
   readonly editing = signal(false);
   readonly mode = signal<'discount' | 'custom'>('discount');
   readonly query = signal('');
@@ -51,6 +62,7 @@ export class InvoicesPage implements OnInit {
     nonNegativeNumber,
   ]);
   ngOnInit(): void {
+    this.initialOrderId = this.route.snapshot.queryParamMap.get('orderId');
     void this.load();
   }
   async load(): Promise<void> {
@@ -59,12 +71,21 @@ export class InvoicesPage implements OnInit {
     try {
       const [invoices, orders, requests] = await Promise.all([
         firstValueFrom(this.api.list()),
-        firstValueFrom(this.ordersApi.list()),
+        this.session.has('READ_ORDERS')
+          ? firstValueFrom(this.ordersApi.list({ status: 'COMPLETED' }))
+          : Promise.resolve([]),
         firstValueFrom(this.api.requests(this.requestPage())),
       ]);
       this.invoices.set(invoices);
       this.orders.set(orders);
       this.requests.set(requests);
+      if (this.initialOrderId) {
+        const orderId = this.initialOrderId;
+        this.initialOrderId = null;
+        const invoice = invoices.find((item) => item.orderId === orderId);
+        if (invoice) this.detail(invoice);
+        else this.chooseOrder(orderId);
+      }
       this.page.set(Math.min(this.page(), Math.max(0, Math.ceil(this.filtered().length / 15) - 1)));
     } catch (e) {
       this.error.set(errorMessage(e));
@@ -82,19 +103,28 @@ export class InvoicesPage implements OnInit {
   }
   eligible(request: InvoiceRequest): boolean {
     return (
+      this.canWrite() &&
       request.status === 'PENDING' &&
-      !this.invoices().some((i) => i.orderId === request.orderId) &&
-      this.orders().some((o) => o.id === request.orderId && o.status === 'COMPLETED')
+      !this.invoices().some((i) => i.orderId === request.orderId)
     );
   }
   canEditInvoice(invoice: Invoice): boolean {
-    return this.orders().some(
-      (order) => order.id === invoice.orderId && order.status === 'COMPLETED',
-    );
+    return this.canWrite() && this.invoices().some((item) => item.id === invoice.id);
   }
   chooseRequest(request: InvoiceRequest): void {
+    if (this.eligible(request)) this.chooseOrder(request.orderId);
+  }
+  chooseOrder(orderId: string): void {
+    const pending = this.requests()?.content.some(
+      (request) => request.orderId === orderId && this.eligible(request),
+    );
+    if (
+      !this.canWrite() ||
+      (!pending && !this.eligibleOrders().some((order) => order.id === orderId))
+    )
+      return;
     this.selected.set(null);
-    this.selectedRequest.set(request);
+    this.issuanceOrderId.set(orderId);
     this.editing.set(false);
     this.mode.set('discount');
     this.discount.reset(0);
@@ -102,7 +132,7 @@ export class InvoicesPage implements OnInit {
   }
   detail(invoice: Invoice): void {
     this.selected.set(invoice);
-    this.selectedRequest.set(null);
+    this.issuanceOrderId.set(null);
     this.editing.set(false);
     this.discount.reset(invoice.discount);
     this.customPrice.reset(invoice.total);
@@ -112,22 +142,22 @@ export class InvoicesPage implements OnInit {
     await this.load();
   }
   async save(): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || !this.canWrite()) return;
     const control = this.mode() === 'discount' ? this.discount : this.customPrice;
     if (control.invalid) {
       control.markAsTouched();
       return;
     }
     const invoice = this.selected();
-    const request = this.selectedRequest();
+    const orderId = this.issuanceOrderId();
     if (invoice && !this.canEditInvoice(invoice)) return;
-    if (!invoice && (!request || !this.eligible(request))) return;
+    if (!invoice && !orderId) return;
     if (
       !(await this.confirm.ask(
         invoice ? 'Cập nhật hóa đơn?' : 'Lập hóa đơn?',
         invoice
-          ? 'Xác nhận tính lại giá trị hóa đơn với thông tin đã nhập?'
-          : 'Xác nhận lập hóa đơn cho yêu cầu của khách hàng?',
+          ? 'Xác nhận điều chỉnh giảm giá hoặc tổng tiền? Ngày phát hành, tiền vật tư và thuế suất được giữ nguyên.'
+          : 'Xác nhận lập hóa đơn cho đơn hàng đã hoàn thành?',
       ))
     )
       return;
@@ -141,11 +171,11 @@ export class InvoicesPage implements OnInit {
         invoice
           ? this.api.update(invoice.id, { discount, customPrice })
           : this.mode() === 'discount'
-            ? this.api.create(request!.orderId, discount!)
-            : this.api.custom(request!.orderId, customPrice!),
+            ? this.api.create(orderId!, discount!)
+            : this.api.custom(orderId!, customPrice!),
       );
       this.selected.set(result);
-      this.selectedRequest.set(null);
+      this.issuanceOrderId.set(null);
       this.editing.set(false);
       this.success.set(invoice ? 'Đã cập nhật hóa đơn.' : 'Đã lập hóa đơn.');
       await this.load();

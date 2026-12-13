@@ -117,7 +117,7 @@ class PermissionServiceImplementTest {
         p.setId(id);
         p.setName("UNUSED_PERMISSION");
 
-        when(permissionRepository.findById(id)).thenReturn(Optional.of(p));
+        when(permissionRepository.lockById(id)).thenReturn(Optional.of(p));
         when(permissionRepository.countRolesByPermissionId(id)).thenReturn(0L);
 
         ApiResponse<Void> response = permissionService.deletePermission(id);
@@ -131,7 +131,7 @@ class PermissionServiceImplementTest {
     void deletePermission_shouldThrowException_whenPermissionNotExists() {
         UUID id = UUID.randomUUID();
 
-        when(permissionRepository.findById(id)).thenReturn(Optional.empty());
+        when(permissionRepository.lockById(id)).thenReturn(Optional.empty());
 
         assertThrows(PermissionNotExistsException.class,
                 () -> permissionService.deletePermission(id));
@@ -145,7 +145,7 @@ class PermissionServiceImplementTest {
         p.setId(id);
         p.setName("IN_USE_PERMISSION");
 
-        when(permissionRepository.findById(id)).thenReturn(Optional.of(p));
+        when(permissionRepository.lockById(id)).thenReturn(Optional.of(p));
         when(permissionRepository.countRolesByPermissionId(id)).thenReturn(2L);
 
         assertThrows(cbms_backend.core.exception.PermissionInUseException.class,

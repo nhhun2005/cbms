@@ -1,5 +1,7 @@
 package cbms_backend.order.service;
 
+import static cbms_backend.SrsTestStaff.owner;
+
 import cbms_backend.core.exception.*;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.customer.entity.AddressType;
@@ -306,7 +308,7 @@ class OrderServiceImplementTest {
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
 
-        ApiResponse<OrderResponse> response = orderService.updateOrderStatus(orderId, new UpdateOrderStatusRequest(OrderStatus.SEWING));
+        ApiResponse<OrderResponse> response = orderService.updateOrderStatus(orderId, new UpdateOrderStatusRequest(OrderStatus.SEWING), owner());
 
         assertNotNull(response);
         assertEquals(OrderStatus.SEWING, response.getData().status());
@@ -323,7 +325,7 @@ class OrderServiceImplementTest {
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
 
         UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CANCELED);
-        assertThrows(IllegalArgumentException.class, () -> orderService.updateOrderStatus(orderId, request));
+        assertThrows(IllegalArgumentException.class, () -> orderService.updateOrderStatus(orderId, request, owner()));
     }
 
     @Test
@@ -341,7 +343,7 @@ class OrderServiceImplementTest {
         newAddress.setAddress("456 Tran Phu, Can Tho");
         newAddress.setIsActive(true);
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(customerAddressRepository.findById(newAddress.getId())).thenReturn(Optional.of(newAddress));
         when(orderRepository.save(any(Order.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -359,7 +361,7 @@ class OrderServiceImplementTest {
         order.setId(orderId);
         order.setStatus(OrderStatus.ORDERED);
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(stockMovementRepository.existsByOrderId(orderId)).thenReturn(false);
         when(invoiceRepository.existsByOrderId(orderId)).thenReturn(false);
 
@@ -378,7 +380,7 @@ class OrderServiceImplementTest {
         order.setId(orderId);
         order.setStatus(OrderStatus.SEWING);
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
 
         CannotDeleteOrderException ex = assertThrows(CannotDeleteOrderException.class, () -> orderService.deleteOrder(orderId));
         assertTrue(ex.getMessage().contains("status is not ORDERED"));
@@ -393,7 +395,7 @@ class OrderServiceImplementTest {
         order.setId(orderId);
         order.setStatus(OrderStatus.ORDERED);
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(stockMovementRepository.existsByOrderId(orderId)).thenReturn(true);
 
         CannotDeleteOrderException ex = assertThrows(CannotDeleteOrderException.class, () -> orderService.deleteOrder(orderId));
@@ -409,7 +411,7 @@ class OrderServiceImplementTest {
         order.setId(orderId);
         order.setStatus(OrderStatus.ORDERED);
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
         when(stockMovementRepository.existsByOrderId(orderId)).thenReturn(false);
         when(invoiceRepository.existsByOrderId(orderId)).thenReturn(true);
 

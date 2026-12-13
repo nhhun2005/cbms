@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -58,9 +60,9 @@ class CurtainServiceImplementTest {
     }
 
     @Test
-    @DisplayName("addCurtain should succeed when order is not COMPLETED")
+    @DisplayName("addCurtain should succeed when order is ORDERED")
     void addCurtain_shouldSucceed() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(curtainRepository.save(any(Curtain.class))).thenAnswer(i -> {
             Curtain c = i.getArgument(0);
             c.setId(UUID.randomUUID());
@@ -77,11 +79,11 @@ class CurtainServiceImplementTest {
         verify(curtainRepository).save(any(Curtain.class));
     }
 
-    @Test
-    @DisplayName("addCurtain should throw CannotModifyCurtainException when order is COMPLETED")
-    void addCurtain_shouldThrow_whenOrderCompleted() {
-        order.setStatus(OrderStatus.COMPLETED);
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = "ORDERED", mode = EnumSource.Mode.EXCLUDE)
+    void addCurtain_rejectsOrdersOutsideOrderedStatus(OrderStatus status) {
+        order.setStatus(status);
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
 
         CreateCurtainRequest request = new CreateCurtainRequest(order.getId(), 2.0, 2.8);
         assertThrows(CannotModifyCurtainException.class, () -> curtainService.addCurtain(request));
@@ -91,16 +93,16 @@ class CurtainServiceImplementTest {
     @Test
     @DisplayName("addCurtain should throw OrderNotExistsException when order not found")
     void addCurtain_shouldThrow_whenOrderNotFound() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.empty());
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.empty());
 
         CreateCurtainRequest request = new CreateCurtainRequest(order.getId(), 2.0, 2.8);
         assertThrows(OrderNotExistsException.class, () -> curtainService.addCurtain(request));
     }
 
     @Test
-    @DisplayName("updateCurtain should succeed when order is not COMPLETED")
+    @DisplayName("updateCurtain should succeed when order is ORDERED")
     void updateCurtain_shouldSucceed() {
-        when(curtainRepository.findById(curtain.getId())).thenReturn(Optional.of(curtain));
+        stubCurtainOrderLock();
         when(curtainRepository.save(any(Curtain.class))).thenAnswer(i -> i.getArgument(0));
 
         UpdateCurtainRequest request = new UpdateCurtainRequest(3.2, 4.0);
@@ -112,11 +114,11 @@ class CurtainServiceImplementTest {
         verify(curtainRepository).save(curtain);
     }
 
-    @Test
-    @DisplayName("updateCurtain should throw CannotModifyCurtainException when order is COMPLETED")
-    void updateCurtain_shouldThrow_whenOrderCompleted() {
-        order.setStatus(OrderStatus.COMPLETED);
-        when(curtainRepository.findById(curtain.getId())).thenReturn(Optional.of(curtain));
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = "ORDERED", mode = EnumSource.Mode.EXCLUDE)
+    void updateCurtain_rejectsOrdersOutsideOrderedStatus(OrderStatus status) {
+        order.setStatus(status);
+        stubCurtainOrderLock();
 
         UpdateCurtainRequest request = new UpdateCurtainRequest(3.2, 4.0);
         assertThrows(CannotModifyCurtainException.class, () -> curtainService.updateCurtain(curtain.getId(), request));
@@ -126,7 +128,7 @@ class CurtainServiceImplementTest {
     @Test
     @DisplayName("deleteCurtain should succeed when order has more than 1 curtain")
     void deleteCurtain_shouldSucceed() {
-        when(curtainRepository.findById(curtain.getId())).thenReturn(Optional.of(curtain));
+        stubCurtainOrderLock();
         when(curtainRepository.countByOrderId(order.getId())).thenReturn(2L);
 
         ApiResponse<Void> response = curtainService.deleteCurtain(curtain.getId());
@@ -139,7 +141,7 @@ class CurtainServiceImplementTest {
     @Test
     @DisplayName("deleteCurtain should throw CannotDeleteLastCurtainException when order has only 1 curtain")
     void deleteCurtain_shouldThrow_whenOnlyOneCurtainLeft() {
-        when(curtainRepository.findById(curtain.getId())).thenReturn(Optional.of(curtain));
+        stubCurtainOrderLock();
         when(curtainRepository.countByOrderId(order.getId())).thenReturn(1L);
 
         CannotDeleteLastCurtainException ex = assertThrows(CannotDeleteLastCurtainException.class, () -> curtainService.deleteCurtain(curtain.getId()));
@@ -147,14 +149,20 @@ class CurtainServiceImplementTest {
         verify(curtainRepository, never()).delete(any());
     }
 
-    @Test
-    @DisplayName("deleteCurtain should throw CannotModifyCurtainException when order is COMPLETED")
-    void deleteCurtain_shouldThrow_whenOrderCompleted() {
-        order.setStatus(OrderStatus.COMPLETED);
-        when(curtainRepository.findById(curtain.getId())).thenReturn(Optional.of(curtain));
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = "ORDERED", mode = EnumSource.Mode.EXCLUDE)
+    void deleteCurtain_rejectsOrdersOutsideOrderedStatus(OrderStatus status) {
+        order.setStatus(status);
+        stubCurtainOrderLock();
 
         assertThrows(CannotModifyCurtainException.class, () -> curtainService.deleteCurtain(curtain.getId()));
         verify(curtainRepository, never()).delete(any());
+    }
+
+    private void stubCurtainOrderLock() {
+        when(curtainRepository.findOrderIdById(curtain.getId())).thenReturn(Optional.of(order.getId()));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+        lenient().when(curtainRepository.findById(curtain.getId())).thenReturn(Optional.of(curtain));
     }
 
     @Test

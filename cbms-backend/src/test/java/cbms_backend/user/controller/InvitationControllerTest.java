@@ -64,7 +64,7 @@ class InvitationControllerTest {
 
         mockMvc.perform(post("/api/v1/invitations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"Huan\", \"phone\": \"0354023611\"}"))
+                        .content("{\"name\": \"Huan\", \"phone\": \"0354023611\", \"roleIds\": [\"78a1d855-e0c3-46c1-bb4b-0423378704c4\"]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("Invitation link created successfully"))
                 .andExpect(jsonPath("$.data.token").value("token123"));
@@ -77,7 +77,7 @@ class InvitationControllerTest {
 
         mockMvc.perform(post("/api/v1/invitations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"Huan\", \"phone\": \"0354023611\"}"))
+                        .content("{\"name\": \"Huan\", \"phone\": \"0354023611\", \"roleIds\": [\"78a1d855-e0c3-46c1-bb4b-0423378704c4\"]}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Phone number already exists"));
     }

@@ -6,6 +6,8 @@ import cbms_backend.core.exception.CustomerAddressNotExistsException;
 import cbms_backend.core.exception.CustomerAlreadyExistsException;
 import cbms_backend.core.exception.CustomerNotExistsException;
 import cbms_backend.core.util.ApiResponse;
+import cbms_backend.core.exception.ResourceInUseException;
+import cbms_backend.order.repository.OrderRepository;
 import cbms_backend.customer.dto.create_address.CreateCustomerAddressRequest;
 import cbms_backend.customer.dto.create_customer.CreateCustomerRequest;
 import cbms_backend.customer.dto.get_customer.CustomerAddressResponse;
@@ -29,6 +31,7 @@ public class CustomerServiceImplement implements CustomerService {
 
     private final CustomerInformationRepository customerRepository;
     private final CustomerAddressRepository customerAddressRepository;
+    private final OrderRepository orders;
 
     @Override
     @Transactional
@@ -178,6 +181,9 @@ public class CustomerServiceImplement implements CustomerService {
         CustomerInformation customer = customerRepository.findById(id)
                 .orElseThrow(() -> new CustomerNotExistsException("Customer does not exist"));
 
+        if (orders.existsByCustomerId(id)) {
+            throw new ResourceInUseException("Không thể xóa khách hàng đã có đơn hàng.");
+        }
         customerRepository.delete(customer);
         return ApiResponse.success("Customer deleted successfully");
     }
@@ -192,6 +198,9 @@ public class CustomerServiceImplement implements CustomerService {
         CustomerAddress address = customerAddressRepository.findByIdAndCustomerId(addressId, customerId)
                 .orElseThrow(() -> new CustomerAddressNotExistsException("Customer address does not exist"));
 
+        if (orders.existsByCustomerAddressId(addressId)) {
+            throw new ResourceInUseException("Địa chỉ đang thuộc đơn hàng. Có thể ngừng dùng địa chỉ này.");
+        }
         customerAddressRepository.delete(address);
         return ApiResponse.success("Customer address deleted successfully");
     }

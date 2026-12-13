@@ -6,6 +6,7 @@ import { Invitation, Role, User } from '../../core/models/domain.models';
 import { errorMessage } from '../../core/error-message';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { nonBlank } from '../../shared/validators';
+import { SessionService } from '../auth/session.service';
 import { EmployeeApi } from './employee.api';
 
 @Component({
@@ -17,6 +18,9 @@ export class EmployeesPage implements OnInit {
   private readonly api = inject(EmployeeApi);
   private readonly confirm = inject(ConfirmationService);
   readonly users = signal<User[]>([]);
+  readonly session = inject(SessionService);
+  readonly canManageStaff = computed(() => this.session.has('WRITE_EMPLOYEES'));
+  readonly canAssignRoles = computed(() => this.session.has('WRITE_ACCESS_CONTROL'));
   readonly roles = signal<Role[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -66,7 +70,9 @@ export class EmployeesPage implements OnInit {
     try {
       const [users, roles] = await Promise.all([
         firstValueFrom(this.api.list()),
-        firstValueFrom(this.api.roles()),
+        this.canManageStaff() || this.canAssignRoles()
+          ? firstValueFrom(this.api.roleOptions())
+          : Promise.resolve([]),
       ]);
       this.users.set(users);
       this.roles.set(roles);

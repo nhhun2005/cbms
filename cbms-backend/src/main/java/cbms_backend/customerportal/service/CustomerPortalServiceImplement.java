@@ -4,6 +4,7 @@ import cbms_backend.core.exception.OrderNotExistsException;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.customerportal.dto.CustomerCurtainResponse;
 import cbms_backend.customerportal.dto.CustomerOrderPriceResponse;
+import cbms_backend.customerportal.dto.CustomerOrderPage;
 import cbms_backend.customerportal.dto.CustomerOrderResponse;
 import cbms_backend.customerportal.dto.PriceStatus;
 import cbms_backend.invoice.entity.Invoice;
@@ -30,14 +31,7 @@ public class CustomerPortalServiceImplement implements CustomerPortalService {
     @Override
     @Transactional(readOnly = true)
     public ApiResponse<List<CustomerOrderResponse>> lookupOrdersByPhone(String phone, int page, int size) {
-        if (page < 0) {
-            throw new IllegalArgumentException("Page index must not be less than zero");
-        }
-        if (size < 1 || size > 100) {
-            throw new IllegalArgumentException("Page size must be between 1 and 100");
-        }
-
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = pageRequest(page, size);
         List<Order> orders = orderRepository.findByCustomerPhoneOrderByCreatedAtDesc(phone, pageable);
 
         List<CustomerOrderResponse> responseList = orders.stream()
@@ -45,6 +39,21 @@ public class CustomerPortalServiceImplement implements CustomerPortalService {
                 .toList();
 
         return ApiResponse.success(responseList, "Orders retrieved successfully");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<CustomerOrderPage> lookupOrderPage(String phone, int page, int size) {
+        var orders = orderRepository.findPublicOrderSlice(phone, pageRequest(page, size));
+        return ApiResponse.success(new CustomerOrderPage(orders.stream()
+                .map(order -> new CustomerOrderPage.Summary(order.getId(), order.getStatus(), order.getCreatedAt()))
+                .toList(), orders.hasNext()));
+    }
+
+    private PageRequest pageRequest(int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("Page index must not be less than zero");
+        if (size < 1 || size > 100) throw new IllegalArgumentException("Page size must be between 1 and 100");
+        return PageRequest.of(page, size);
     }
 
     @Override

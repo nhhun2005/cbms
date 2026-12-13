@@ -1,5 +1,7 @@
 package cbms_backend.material.service;
 
+import static cbms_backend.SrsTestStaff.owner;
+
 import cbms_backend.core.exception.*;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.material.dto.create_stock_in.CreateStockInRequest;
@@ -67,7 +69,7 @@ class StockMovementServiceImplementTest {
         CreateStockInRequest request = new CreateStockInRequest(materialId, supplierId, 30.5);
 
         when(materialRepository.findByIdForUpdate(materialId)).thenReturn(Optional.of(material));
-        when(supplierRepository.findById(supplierId)).thenReturn(Optional.of(supplier));
+        when(supplierRepository.lockById(supplierId)).thenReturn(Optional.of(supplier));
         when(materialRepository.save(any(Material.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> {
             StockMovement sm = invocation.getArgument(0);
@@ -104,33 +106,15 @@ class StockMovementServiceImplementTest {
     }
 
     @Test
-    @DisplayName("recordStockIn should succeed when supplier is null")
-    void recordStockIn_shouldSucceed_whenSupplierIsNull() {
-        UUID materialId = UUID.randomUUID();
-
-        Material material = new Material();
-        material.setId(materialId);
-        material.setName("Vải Bố");
-        material.setQuantity(10.0);
-
-        CreateStockInRequest request = new CreateStockInRequest(materialId, 15.0);
-
-        when(materialRepository.findByIdForUpdate(materialId)).thenReturn(Optional.of(material));
-        when(materialRepository.save(any(Material.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(invocation -> {
-            StockMovement sm = invocation.getArgument(0);
-            sm.setId(UUID.randomUUID());
-            return sm;
-        });
-
-        ApiResponse<StockMovementResponse> response = stockMovementService.recordStockIn(request);
-
-        assertNotNull(response);
-        assertEquals(25.0, material.getQuantity());
-        assertNull(response.getData().supplierId());
-        assertNull(response.getData().supplierName());
-        assertEquals(StockMovementType.IN, response.getData().type());
-        verify(supplierRepository, never()).findById(any());
+    void recordStockInRequiresSupplierAndLeavesStockUnchanged() {
+        var material = new Material();
+        material.setId(UUID.randomUUID());
+        material.setQuantity(20.0);
+        when(materialRepository.findByIdForUpdate(material.getId())).thenReturn(Optional.of(material));
+        assertThrows(IllegalArgumentException.class, () -> stockMovementService.recordStockIn(
+                new CreateStockInRequest(material.getId(), null, 5.0)));
+        assertEquals(20.0, material.getQuantity());
+        verifyNoInteractions(stockMovementRepository);
     }
 
     @Test
@@ -158,7 +142,7 @@ class StockMovementServiceImplementTest {
         CreateStockInRequest request = new CreateStockInRequest(materialId, supplierId, 10.0);
 
         when(materialRepository.findByIdForUpdate(materialId)).thenReturn(Optional.of(material));
-        when(supplierRepository.findById(supplierId)).thenReturn(Optional.empty());
+        when(supplierRepository.lockById(supplierId)).thenReturn(Optional.empty());
 
         assertThrows(SupplierNotExistsException.class, () -> stockMovementService.recordStockIn(request));
         verify(materialRepository, never()).save(any());
@@ -219,7 +203,7 @@ class StockMovementServiceImplementTest {
         m2.setType(StockMovementType.IN);
         m2.setQuantity(20.0);
 
-        when(stockMovementRepository.findHistory(null, null, null)).thenReturn(List.of(m1, m2));
+        when(stockMovementRepository.findHistory(null, null, null, null, null)).thenReturn(List.of(m1, m2));
 
         ApiResponse<List<StockMovementResponse>> response = stockMovementService.getAllStockMovements();
 
@@ -250,16 +234,8 @@ class StockMovementServiceImplementTest {
         inRange.setQuantity(50.0);
         inRange.setCreatedAt(now);
 
-        StockMovement tooOld = new StockMovement();
-        tooOld.setId(UUID.randomUUID());
-        tooOld.setMaterial(material);
-        tooOld.setSupplier(supplier);
-        tooOld.setType(StockMovementType.IN);
-        tooOld.setQuantity(30.0);
-        tooOld.setCreatedAt(past.minusSeconds(3600));
-
-        when(stockMovementRepository.findHistory(StockMovementType.IN, materialId, supplierId))
-                .thenReturn(List.of(inRange, tooOld));
+        when(stockMovementRepository.findHistory(StockMovementType.IN, materialId, supplierId, past, future))
+                .thenReturn(List.of(inRange));
 
         ApiResponse<List<StockMovementResponse>> response = stockMovementService.getStockMovementHistory(
                 StockMovementType.IN,
@@ -359,19 +335,18 @@ class StockMovementServiceImplementTest {
         movement.setType(StockMovementType.IN);
         movement.setQuantity(30.0);
 
-        when(stockMovementRepository.findById(id)).thenReturn(Optional.of(movement));
         when(stockMovementRepository.findByIdForUpdate(id)).thenReturn(Optional.of(movement));
         when(materialRepository.findByIdForUpdate(material.getId())).thenReturn(Optional.of(material));
 
         ApiResponse<Void> response = stockMovementService.deleteStockMovement(id);
 
         assertNotNull(response);
-        assertEquals("Stock movement deleted successfully", response.getMessage());
+        assertEquals("Stock movement reversed successfully", response.getMessage());
 
         // Verify quantity was reduced by 30: 100 - 30 = 70
         assertEquals(70.0, material.getQuantity());
         verify(materialRepository).save(material);
-        verify(stockMovementRepository).delete(movement);
+        assertNotNull(movement.getVoidedAt());
     }
 
     @Test
@@ -388,17 +363,16 @@ class StockMovementServiceImplementTest {
         movement.setType(StockMovementType.OUT);
         movement.setQuantity(15.0);
 
-        when(stockMovementRepository.findById(id)).thenReturn(Optional.of(movement));
         when(stockMovementRepository.findByIdForUpdate(id)).thenReturn(Optional.of(movement));
         when(materialRepository.findByIdForUpdate(material.getId())).thenReturn(Optional.of(material));
 
         ApiResponse<Void> response = stockMovementService.deleteStockMovement(id);
 
         assertNotNull(response);
-        assertEquals("Stock movement deleted successfully", response.getMessage());
+        assertEquals("Stock movement reversed successfully", response.getMessage());
         assertEquals(55.0, material.getQuantity());
         verify(materialRepository).save(material);
-        verify(stockMovementRepository).delete(movement);
+        assertNotNull(movement.getVoidedAt());
     }
 
     @Test
@@ -423,7 +397,7 @@ class StockMovementServiceImplementTest {
         });
 
         CreateStockOutRequest request = new CreateStockOutRequest(materialId, orderId, 20.0);
-        ApiResponse<StockMovementResponse> response = stockMovementService.recordStockOut(request);
+        ApiResponse<StockMovementResponse> response = stockMovementService.recordStockOut(request, owner());
 
         assertNotNull(response);
         assertEquals("Stock out recorded successfully", response.getMessage());
@@ -449,7 +423,7 @@ class StockMovementServiceImplementTest {
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
 
         CreateStockOutRequest request = new CreateStockOutRequest(materialId, orderId, 25.0);
-        assertThrows(InsufficientStockException.class, () -> stockMovementService.recordStockOut(request));
+        assertThrows(InsufficientStockException.class, () -> stockMovementService.recordStockOut(request, owner()));
         verify(materialRepository, never()).save(any());
         verify(stockMovementRepository, never()).save(any());
     }
@@ -466,7 +440,7 @@ class StockMovementServiceImplementTest {
         when(materialRepository.findByIdForUpdate(materialId)).thenReturn(Optional.empty());
 
         CreateStockOutRequest request = new CreateStockOutRequest(materialId, orderId, 10.0);
-        assertThrows(MaterialNotExistsException.class, () -> stockMovementService.recordStockOut(request));
+        assertThrows(MaterialNotExistsException.class, () -> stockMovementService.recordStockOut(request, owner()));
     }
 
     @Test
@@ -482,7 +456,7 @@ class StockMovementServiceImplementTest {
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.empty());
 
         CreateStockOutRequest request = new CreateStockOutRequest(materialId, orderId, 10.0);
-        assertThrows(OrderNotExistsException.class, () -> stockMovementService.recordStockOut(request));
+        assertThrows(OrderNotExistsException.class, () -> stockMovementService.recordStockOut(request, owner()));
     }
 
     @Test
@@ -499,7 +473,6 @@ class StockMovementServiceImplementTest {
         movement.setType(StockMovementType.IN);
         movement.setQuantity(50.0);
 
-        when(stockMovementRepository.findById(id)).thenReturn(Optional.of(movement));
         when(stockMovementRepository.findByIdForUpdate(id)).thenReturn(Optional.of(movement));
         when(materialRepository.findByIdForUpdate(material.getId())).thenReturn(Optional.of(material));
 
@@ -517,7 +490,7 @@ class StockMovementServiceImplementTest {
     @DisplayName("deleteStockMovement should throw StockMovementNotExistsException when not found")
     void deleteStockMovement_shouldThrow_whenNotFound() {
         UUID id = UUID.randomUUID();
-        when(stockMovementRepository.findById(id)).thenReturn(Optional.empty());
+        when(stockMovementRepository.findByIdForUpdate(id)).thenReturn(Optional.empty());
 
         assertThrows(StockMovementNotExistsException.class, () -> stockMovementService.deleteStockMovement(id));
         verify(stockMovementRepository, never()).delete(any());
@@ -532,7 +505,7 @@ class StockMovementServiceImplementTest {
             when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
 
             assertThrows(IllegalArgumentException.class, () -> stockMovementService.recordStockOut(
-                    new CreateStockOutRequest(UUID.randomUUID(), orderId, 10.0)));
+                    new CreateStockOutRequest(UUID.randomUUID(), orderId, 10.0), owner()));
         }
         verifyNoInteractions(materialRepository, stockMovementRepository);
     }
@@ -548,7 +521,7 @@ class StockMovementServiceImplementTest {
             movement.setId(id);
             movement.setOrder(order);
             movement.setType(StockMovementType.IN);
-            when(stockMovementRepository.findById(id)).thenReturn(Optional.of(movement));
+            when(stockMovementRepository.findByIdForUpdate(id)).thenReturn(Optional.of(movement));
             when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
 
             assertThrows(CannotDeleteStockMovementException.class,
@@ -556,7 +529,6 @@ class StockMovementServiceImplementTest {
         }
         verifyNoInteractions(materialRepository);
         verify(stockMovementRepository, never()).delete(any());
-        verify(stockMovementRepository, never()).findByIdForUpdate(any());
     }
 
     @Test
@@ -564,7 +536,6 @@ class StockMovementServiceImplementTest {
         UUID id = UUID.randomUUID();
         StockMovement movement = new StockMovement();
         movement.setId(id);
-        when(stockMovementRepository.findById(id)).thenReturn(Optional.of(movement));
         when(stockMovementRepository.findByIdForUpdate(id)).thenReturn(Optional.empty());
 
         assertThrows(StockMovementNotExistsException.class,
@@ -587,7 +558,7 @@ class StockMovementServiceImplementTest {
         when(materialRepository.findByIdForUpdate(materialId)).thenReturn(Optional.of(material));
         when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(i -> i.getArgument(0));
 
-        stockMovementService.recordStockOut(new CreateStockOutRequest(materialId, orderId, 10.0));
+        stockMovementService.recordStockOut(new CreateStockOutRequest(materialId, orderId, 10.0), owner());
 
         assertEquals(0.0, material.getQuantity());
         var locks = inOrder(orderRepository, materialRepository);

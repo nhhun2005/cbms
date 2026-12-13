@@ -14,6 +14,7 @@ import cbms_backend.order.entity.OrderAssignment;
 import cbms_backend.order.repository.OrderAssignmentRepository;
 import cbms_backend.order.repository.OrderRepository;
 import cbms_backend.user.entity.User;
+import cbms_backend.user.entity.Role;
 import cbms_backend.user.entity.UserStatus;
 import cbms_backend.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +61,9 @@ class OrderAssignmentServiceImplementTest {
         sewerUser.setId(UUID.randomUUID());
         sewerUser.setName("Sewer Staff");
         sewerUser.setStatus(UserStatus.WORKING);
+        var sewerRole = new Role();
+        sewerRole.setName("Thợ may");
+        sewerUser.addRole(sewerRole);
 
         installerUser = new User();
         installerUser.setId(UUID.randomUUID());
@@ -70,7 +74,7 @@ class OrderAssignmentServiceImplementTest {
     @Test
     @DisplayName("addAssignment should succeed when adding SEWER or INSTALLER")
     void addAssignment_shouldSucceed() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(userRepository.findById(sewerUser.getId())).thenReturn(Optional.of(sewerUser));
         when(orderAssignmentRepository.existsByOrderIdAndUserIdAndRole(order.getId(), sewerUser.getId(), AssignmentRole.SEWER))
                 .thenReturn(false);
@@ -106,7 +110,7 @@ class OrderAssignmentServiceImplementTest {
     @Test
     @DisplayName("addAssignment should throw OrderAssignmentAlreadyExistsException when already assigned same role")
     void addAssignment_shouldThrow_whenAlreadyAssigned() {
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(userRepository.findById(sewerUser.getId())).thenReturn(Optional.of(sewerUser));
         when(orderAssignmentRepository.existsByOrderIdAndUserIdAndRole(order.getId(), sewerUser.getId(), AssignmentRole.SEWER))
                 .thenReturn(true);
@@ -120,7 +124,7 @@ class OrderAssignmentServiceImplementTest {
     @DisplayName("addAssignment should throw IllegalArgumentException when user is INACTIVE")
     void addAssignment_shouldThrow_whenUserNotWorking() {
         sewerUser.setStatus(UserStatus.INACTIVE);
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(userRepository.findById(sewerUser.getId())).thenReturn(Optional.of(sewerUser));
 
         CreateAssignmentRequest request = new CreateAssignmentRequest(sewerUser.getId(), AssignmentRole.SEWER);
@@ -138,6 +142,7 @@ class OrderAssignmentServiceImplementTest {
         assignment.setUser(sewerUser);
         assignment.setRole(AssignmentRole.SEWER);
 
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(orderAssignmentRepository.findByIdAndOrderId(assignmentId, order.getId()))
                 .thenReturn(Optional.of(assignment));
 
@@ -158,6 +163,7 @@ class OrderAssignmentServiceImplementTest {
         creatorAssignment.setUser(sewerUser);
         creatorAssignment.setRole(AssignmentRole.CREATOR);
 
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(orderAssignmentRepository.findByIdAndOrderId(assignmentId, order.getId()))
                 .thenReturn(Optional.of(creatorAssignment));
 

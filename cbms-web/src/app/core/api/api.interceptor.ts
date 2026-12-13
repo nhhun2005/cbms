@@ -10,35 +10,31 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
   if (!(request.url === base || request.url.startsWith(`${base}/`))) return next(request);
   const session = inject(SessionService);
   const router = inject(Router);
-  const authenticatedRequest =
-    !request.url.startsWith(`${base}/auth/`) &&
-    !request.url.startsWith(`${base}/public/`) &&
-    request.url !== `${base}/invitations/verify` &&
-    request.url !== `${base}/invitations/accept`;
-  const send = () => next(request.clone({ withCredentials: true }));
-  const response = authenticatedRequest
-    ? defer(() => session.refresh()).pipe(
-        switchMap(() => {
-          if (!session.authenticated())
-            return throwError(
-              () =>
-                new HttpErrorResponse({
-                  status: 401,
-                  statusText: 'Unauthorized',
-                  url: request.url,
-                }),
-            );
-          return send();
+  const path = request.url.slice(base.length).split('?')[0];
+  const publicRequest =
+    path.startsWith('/public/') || path === '/invitations/verify' || path === '/invitations/accept';
+  const sessionEndpoint =
+    path === '/auth/csrf' || path === '/auth/login' || path === '/auth/logout';
+  const protectedWrite =
+    !publicRequest && !sessionEndpoint && !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
+  const send = request.clone({ withCredentials: true });
+  const response = protectedWrite
+    ? defer(() => session.csrfHeaders()).pipe(
+        switchMap((headers) => {
+          let authorized = send.headers;
+          for (const name of headers.keys()) authorized = authorized.set(name, headers.get(name)!);
+          return next(send.clone({ headers: authorized }));
         }),
       )
-    : send();
+    : next(send);
   return response.pipe(
     timeout(15_000),
     catchError((error: unknown) => {
       if (
         error instanceof HttpErrorResponse &&
         error.status === 401 &&
-        !request.url.startsWith(`${base}/auth/`)
+        !publicRequest &&
+        !path.startsWith('/auth/')
       ) {
         session.expire();
         void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });

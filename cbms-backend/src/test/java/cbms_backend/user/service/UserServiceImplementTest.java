@@ -11,6 +11,7 @@ import cbms_backend.user.dto.role.AssignRolesRequest;
 import cbms_backend.user.dto.role.RoleResponse;
 import cbms_backend.user.entity.Role;
 import cbms_backend.user.entity.User;
+import cbms_backend.order.repository.OrderAssignmentRepository;
 import cbms_backend.user.entity.UserStatus;
 import cbms_backend.user.repository.RoleRepository;
 import cbms_backend.user.repository.UserRepository;
@@ -37,6 +38,9 @@ class UserServiceImplementTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private OrderAssignmentRepository assignments;
 
     @InjectMocks
     private UserServiceImplement service;
@@ -140,7 +144,7 @@ class UserServiceImplementTest {
         User user = new User();
         user.setStatus(UserStatus.WORKING);
 
-        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.lockById(id)).thenReturn(Optional.of(user));
 
         ApiResponse<Void> response = service.disableUser(id);
 
@@ -153,7 +157,7 @@ class UserServiceImplementTest {
     void disableUser_shouldThrowException_whenUserNotExists() {
         UUID id = UUID.randomUUID();
 
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        when(repository.lockById(id)).thenReturn(Optional.empty());
 
         assertThrows(UserNotExistsException.class, () -> service.disableUser(id));
         verify(repository, never()).save(any(User.class));
@@ -165,7 +169,7 @@ class UserServiceImplementTest {
         User user = new User();
         user.setStatus(UserStatus.INACTIVE);
 
-        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.lockById(id)).thenReturn(Optional.of(user));
 
         assertThrows(UserAlreadyInactiveException.class, () -> service.disableUser(id));
         verify(repository, never()).save(any(User.class));
@@ -177,7 +181,7 @@ class UserServiceImplementTest {
         User user = new User();
         user.setStatus(UserStatus.INACTIVE);
 
-        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.lockById(id)).thenReturn(Optional.of(user));
 
         ApiResponse<Void> response = service.enableUser(id);
 
@@ -191,7 +195,7 @@ class UserServiceImplementTest {
     void enableUser_shouldThrowException_whenUserNotExists() {
         UUID id = UUID.randomUUID();
 
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        when(repository.lockById(id)).thenReturn(Optional.empty());
 
         assertThrows(UserNotExistsException.class, () -> service.enableUser(id));
         verify(repository, never()).save(any(User.class));
@@ -203,7 +207,7 @@ class UserServiceImplementTest {
         User user = new User();
         user.setStatus(UserStatus.WORKING);
 
-        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.lockById(id)).thenReturn(Optional.of(user));
 
         assertThrows(cbms_backend.core.exception.UserAlreadyActiveException.class,
                 () -> service.enableUser(id));

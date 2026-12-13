@@ -3,7 +3,7 @@ package cbms_backend.material.entity;
 import cbms_backend.order.entity.Order;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.AssertTrue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -45,7 +45,6 @@ public class StockMovement {
     private StockMovementType type;
 
     @NotNull(message = "Quantity must not be null")
-    @Positive(message = "Quantity must be greater than 0")
     @Column(nullable = false)
     private Double quantity;
 
@@ -53,6 +52,21 @@ public class StockMovement {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    @Column(length = 255)
+    private String reason;
+
+    @Column(name = "corrected_by")
+    private UUID correctedBy;
+
+    @Column(name = "voided_at")
+    private Instant voidedAt;
+
+    @AssertTrue(message = "Quantity must be finite and positive, or a nonzero stock correction")
+    public boolean isQuantityValid() {
+        return quantity != null && Double.isFinite(quantity)
+                && (type == StockMovementType.ADJUSTMENT ? quantity != 0 : quantity > 0);
+    }
 
     @Override
     public boolean equals(Object o) {

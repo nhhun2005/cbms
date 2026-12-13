@@ -140,7 +140,7 @@ class MaterialServiceImplementTest {
     }
 
     @Test
-    @DisplayName("updateMaterial should succeed and update all fields")
+    @DisplayName("updateMaterial should succeed and update metadata without changing stock")
     void updateMaterial_shouldSucceed() {
         UUID id = UUID.randomUUID();
         Material existing = new Material();
@@ -155,11 +155,11 @@ class MaterialServiceImplementTest {
                 "Vải voan cao cấp",
                 "Voan thêu họa tiết",
                 "cuộn",
-                100.0,
+                null,
                 "https://res.cloudinary.com/demo/new.jpg"
         );
 
-        when(materialRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(materialRepository.findByIdForUpdate(id)).thenReturn(Optional.of(existing));
         when(materialRepository.existsByNameAndIdNot("Vải voan cao cấp", id)).thenReturn(false);
         when(materialRepository.save(any(Material.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -169,7 +169,7 @@ class MaterialServiceImplementTest {
         assertEquals("Vải voan cao cấp", response.getData().name());
         assertEquals("Voan thêu họa tiết", response.getData().description());
         assertEquals("cuộn", response.getData().unit());
-        assertEquals(100.0, response.getData().quantity());
+        assertEquals(50.0, response.getData().quantity());
         assertEquals("https://res.cloudinary.com/demo/new.jpg", response.getData().imageUrl());
         assertEquals("Material updated successfully", response.getMessage());
     }
@@ -180,7 +180,7 @@ class MaterialServiceImplementTest {
         UUID id = UUID.randomUUID();
         UpdateMaterialRequest request = new UpdateMaterialRequest("Tên mới", null, "mét", 10.0, null);
 
-        when(materialRepository.findById(id)).thenReturn(Optional.empty());
+        when(materialRepository.findByIdForUpdate(id)).thenReturn(Optional.empty());
 
         assertThrows(MaterialNotExistsException.class, () -> materialService.updateMaterial(id, request));
     }
@@ -195,7 +195,7 @@ class MaterialServiceImplementTest {
 
         UpdateMaterialRequest request = new UpdateMaterialRequest("Vải trùng", null, "mét", 10.0, null);
 
-        when(materialRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(materialRepository.findByIdForUpdate(id)).thenReturn(Optional.of(existing));
         when(materialRepository.existsByNameAndIdNot("Vải trùng", id)).thenReturn(true);
 
         assertThrows(MaterialAlreadyExistsException.class, () -> materialService.updateMaterial(id, request));

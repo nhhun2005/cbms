@@ -148,7 +148,7 @@ public class RoleServiceImplement implements RoleService {
     @Override
     @Transactional
     public ApiResponse<Void> deleteRole(UUID id) {
-        Role role = roleRepository.findById(id)
+        Role role = roleRepository.lockById(id)
                 .orElseThrow(() -> new RoleNotExistsException("Role does not exist"));
 
         if (roleRepository.countUsersByRoleId(id) > 0) {
