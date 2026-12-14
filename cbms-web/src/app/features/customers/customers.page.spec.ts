@@ -23,7 +23,7 @@ describe('customer address integration', () => {
       TestBed.resetTestingModule();
     }
   });
-  it('preserves saved coordinates when editing address text with Maps deferred', async () => {
+  it('preserves saved coordinates when editing address text', async () => {
     page.select(testCustomer);
     page.editAddress(testCustomer.addresses[0]);
     page.addressForm.controls.address.setValue('Địa chỉ đã sửa');
@@ -56,6 +56,31 @@ describe('customer address integration', () => {
     http.expectOne(`${base}/customers`).flush({ data: [testCustomer] });
     await save;
   });
+  it('requires a complete coordinate pair within the supported ranges', async () => {
+    page.select(testCustomer);
+    page.editAddress();
+    page.addressForm.patchValue({ address: 'Địa chỉ có tọa độ', latitude: 0 });
+
+    await page.saveAddress();
+    expect(page.addressForm.hasError('coordinatePair')).toBe(true);
+    http.expectNone(`${base}/customers/${testCustomer.id}/addresses`);
+
+    page.addressForm.controls.longitude.setValue(181);
+    await page.saveAddress();
+    expect(page.addressForm.controls.longitude.hasError('max')).toBe(true);
+    http.expectNone(`${base}/customers/${testCustomer.id}/addresses`);
+
+    page.addressForm.controls.longitude.setValue(180);
+    const save = page.saveAddress();
+    const request = http.expectOne(`${base}/customers/${testCustomer.id}/addresses`);
+    expect(request.request.body).toMatchObject({ latitude: 0, longitude: 180 });
+    request.flush({ data: testCustomer.addresses[0] });
+    await Promise.resolve();
+    await Promise.resolve();
+    http.expectOne(`${base}/customers`).flush({ data: [testCustomer] });
+    await save;
+  });
+
   it('rejects a name shorter than two characters after trimming', async () => {
     page.edit();
     page.form.patchValue({ name: ' a ', phone: '0000000000' });

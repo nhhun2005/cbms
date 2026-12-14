@@ -2,53 +2,92 @@
   display: block;
 }
 .preview-heading {
-  margin-bottom: 36px;
+  margin-bottom: 22px;
 }
 .preview-heading h1 {
-  font-size: 34px;
-  margin: 0 0 10px;
+  margin-bottom: 8px;
 }
-.preview-grid {
+.preview-heading p {
+  margin-bottom: 0;
+}
+.preview-steps {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 660px;
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
 }
-.card h2 {
-  margin-top: 0;
+.preview-steps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.preview-steps li span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  aspect-ratio: 1;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+}
+.preview-steps .current {
+  background: var(--accent-wash);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+.preview-steps .finished span,
+.preview-steps .current span {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: white;
+}
+.preview-grid:not(.has-photo) {
+  max-width: 770px;
+}
+.preview-grid.has-photo {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(245px, 1fr);
+  gap: 18px;
 }
 .upload-zone {
-  min-height: 360px;
-  border: 2px dashed #c4d3d8;
-  border-radius: 12px;
+  min-height: 310px;
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 24px;
-  background: #fafcfd;
+  padding: 20px;
+  background: var(--surface);
 }
-.upload-symbol {
-  font-size: 48px;
-  color: #08786c;
+.upload-zone h2,
+.preview-options h2 {
+  margin: 0;
 }
-.file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
+.upload-zone h2 {
+  margin-bottom: 6px;
 }
-.file-input:focus-visible {
-  position: static;
-  width: auto;
-  height: auto;
-  clip-path: none;
+.privacy-note {
+  margin: 14px 0 0;
+  font-size: 0.8125rem;
+}
+.sample-region {
+  margin-bottom: 14px;
 }
 .image-stage {
   position: relative;
   height: clamp(280px, 52vh, 580px);
-  background: #eef2f5;
+  background: var(--surface-muted);
   border-radius: 10px;
   overflow: hidden;
   user-select: none;
@@ -72,7 +111,7 @@
 .curtain-controls input {
   grid-column: 1 / -1;
   width: 100%;
-  accent-color: #08786c;
+  accent-color: var(--primary);
 }
 .image-stage img,
 .image-stage svg {
@@ -87,7 +126,7 @@
   outline: none;
 }
 .image-stage g:focus circle {
-  stroke: #183648;
+  stroke: var(--text);
   stroke-width: 5;
 }
 .image-stage text {
@@ -117,16 +156,16 @@
   gap: 10px;
   min-height: 44px;
   padding: 6px 10px;
-  border: 1px solid #c4d3d8;
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   cursor: pointer;
 }
 .fabric-option:has(input:checked) {
-  border-color: #08786c;
-  background: #f0f8f6;
+  border-color: var(--primary);
+  background: var(--accent-wash);
 }
 .fabric-option input {
-  accent-color: #08786c;
+  accent-color: var(--primary);
 }
 .fabric-swatch {
   width: 26px;
@@ -140,33 +179,26 @@
     repeating-linear-gradient(0deg, transparent 0 2px, #0002 2px 3px),
     repeating-linear-gradient(90deg, transparent 0 2px, #fff3 2px 3px);
 }
-.steps {
-  counter-reset: preview-step;
-  padding-left: 24px;
-  line-height: 3;
+.image-stage + p,
+.image-stage + .actions {
+  margin-top: 14px;
 }
-.steps li {
-  counter-increment: preview-step;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.steps li::before {
-  content: counter(preview-step, decimal-leading-zero);
-  font-weight: 700;
-  color: #065b53;
-}
-.actions {
-  flex-wrap: wrap;
-}
-@media (max-width: 850px) {
-  .preview-grid {
-    grid-template-columns: 1fr;
-  }
-  .preview-heading h1 {
-    font-size: 28px;
+@media (max-width: 790px) {
+  .preview-grid.has-photo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
   .upload-zone {
-    min-height: 270px;
+    min-height: 250px;
+  }
+}
+@media (max-width: 470px) {
+  .preview-steps {
+    gap: 5px;
+  }
+  .preview-steps li {
+    padding: 5px;
+    font-size: 0.75rem;
+    line-height: 1.25;
   }
 }

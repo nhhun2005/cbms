@@ -164,7 +164,7 @@
               <td>
                 <button
                   class="secondary"
-                  (click)="showMovement(m.id)"
+                  (click)="showMovement(m.id, $event)"
                   [disabled]="movementDetailLoading()"
                 >
                   Chi tiết
@@ -205,13 +205,15 @@
   <p role="status">Đang tải chi tiết giao dịch…</p>
 }
 @if (movementDetailError()) {
-  <p class="notice error" role="alert">{{ movementDetailError() }}</p>
+  <p #movementFeedback tabindex="-1" class="notice error" role="alert">
+    {{ movementDetailError() }}
+  </p>
 }
 @if (selectedMovement(); as movement) {
   <section class="card">
     <div class="page-header">
-      <h2>Chi tiết giao dịch kho</h2>
-      <button class="secondary" (click)="selectedMovement.set(null)">Đóng</button>
+      <h2 #movementFeedback tabindex="-1">Chi tiết giao dịch kho</h2>
+      <button class="secondary" (click)="closeMovement()">Đóng</button>
     </div>
     <dl class="form-grid">
       <div>

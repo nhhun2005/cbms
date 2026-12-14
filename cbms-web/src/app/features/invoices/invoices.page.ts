@@ -1,4 +1,14 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -22,6 +32,9 @@ export class InvoicesPage implements OnInit {
   private readonly confirm = inject(ConfirmationService);
   private readonly route = inject(ActivatedRoute);
   private readonly session = inject(SessionService);
+  private readonly injector = inject(Injector);
+  private readonly detailHeading = viewChild<ElementRef<HTMLHeadingElement>>('detailHeading');
+  private readonly editorHeading = viewChild<ElementRef<HTMLHeadingElement>>('editorHeading');
   readonly canWrite = computed(() => this.session.has('WRITE_INVOICES'));
   readonly invoices = signal<Invoice[]>([]);
   readonly orders = signal<Order[]>([]);
@@ -129,6 +142,7 @@ export class InvoicesPage implements OnInit {
     this.mode.set('discount');
     this.discount.reset(0);
     this.customPrice.reset();
+    this.focusHeading(this.editorHeading);
   }
   detail(invoice: Invoice): void {
     this.selected.set(invoice);
@@ -136,6 +150,14 @@ export class InvoicesPage implements OnInit {
     this.editing.set(false);
     this.discount.reset(invoice.discount);
     this.customPrice.reset(invoice.total);
+    this.focusHeading(this.detailHeading);
+  }
+  toggleEditing(): void {
+    this.editing.update((editing) => !editing);
+    this.focusHeading(this.editing() ? this.editorHeading : this.detailHeading);
+  }
+  private focusHeading(heading: () => ElementRef<HTMLHeadingElement> | undefined): void {
+    afterNextRender(() => heading()?.nativeElement.focus(), { injector: this.injector });
   }
   async loadQueue(page: number): Promise<void> {
     this.requestPage.set(page);
@@ -178,6 +200,7 @@ export class InvoicesPage implements OnInit {
       this.issuanceOrderId.set(null);
       this.editing.set(false);
       this.success.set(invoice ? 'Đã cập nhật hóa đơn.' : 'Đã lập hóa đơn.');
+      this.focusHeading(this.detailHeading);
       await this.load();
     } catch (e) {
       this.error.set(errorMessage(e));

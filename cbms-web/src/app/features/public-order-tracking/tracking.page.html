@@ -1,133 +1,159 @@
-<header class="tracking-heading">
-  <h1>
-    {{ selected() ? 'Chi tiết đơn hàng' : searched() ? 'Đơn hàng của bạn' : 'Tra cứu đơn hàng' }}
-  </h1>
-  <p class="muted">Xem thông tin đơn hàng bằng số điện thoại đã đăng ký tại cửa hàng.</p>
-</header>
-@if (error()) {
-  <p class="notice error" role="alert">{{ error() }}</p>
-}
-@if (success()) {
-  <p class="notice success" role="status">{{ success() }}</p>
-}
-@if (loading()) {
-  <p role="status">Đang tra cứu…</p>
-}
 @if (!searched()) {
-  <form class="card lookup-form" (submit)="$event.preventDefault(); search()">
-    <div class="lookup-icon" aria-hidden="true">⌕</div>
-    <h2>Nhập số điện thoại của bạn</h2>
-    <p class="muted">Vui lòng nhập đủ 10 chữ số, bắt đầu bằng số 0.</p>
-    <div class="field">
-      <label for="lookup-phone">Số điện thoại</label
-      ><input
-        id="lookup-phone"
-        type="tel"
-        inputmode="tel"
-        autocomplete="tel"
-        maxlength="10"
-        [formControl]="phone"
-        aria-describedby="phone-error"
-        [attr.aria-invalid]="phone.touched && phone.invalid"
-      />
-      @if (phone.touched && phone.invalid) {
-        <small id="phone-error" class="field-error"
-          >Số điện thoại phải có 10 chữ số và bắt đầu bằng 0.</small
-        >
-      }
-    </div>
-    <button type="submit" [disabled]="loading()">Tra cứu đơn hàng</button>
-  </form>
-} @else if (selected(); as order) {
-  <section class="card details">
-    <div class="page-header">
-      <h2>
-        Đơn hàng <code>{{ order.id.slice(0, 8) }}</code>
-      </h2>
-      <app-status-badge [status]="order.status" />
-    </div>
-    <p class="muted">
-      Mã đầy đủ: <code>{{ order.id }}</code>
-    </p>
-    <p><strong>Ngày tạo</strong><br />{{ order.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</p>
-    <h3>Hạng mục rèm</h3>
-    @for (c of order.curtains; track c.id; let i = $index) {
-      <div class="order-card">
-        <strong>Rèm {{ i + 1 }}</strong>
-        <p>{{ c.width | number: '1.0-3' }} m × {{ c.height | number: '1.0-3' }} m</p>
-      </div>
-    }
-    <h3>Giá đơn hàng</h3>
-    @if (order.price; as price) {
-      <p class="price">{{ price.total | currency: 'VND' : 'symbol' : '1.0-0' }}</p>
-      <div class="form-grid">
-        <p>Tiền trước thuế: {{ price.subtotal | currency: 'VND' : 'symbol' : '1.0-0' }}</p>
-        <p>Thuế: {{ price.taxRate * 100 | number: '1.0-2' }}% · Giảm giá: {{ price.discount }}%</p>
-      </div>
-    } @else {
-      <p class="muted">Chưa được tính</p>
-    }
-    <hr class="divider" />
-    <h3>Yêu cầu xuất hóa đơn</h3>
-    @if (invoice(); as request) {
-      <p>
-        Trạng thái:
-        {{
-          request.status === 'ISSUED'
-            ? 'Đã xuất hóa đơn'
-            : request.status === 'PENDING'
-              ? 'Chờ xuất hóa đơn'
-              : 'Chưa yêu cầu'
-        }}
-      </p>
-      @if (request.status === 'NOT_REQUESTED' && order.status === 'COMPLETED') {
-        <button (click)="requestInvoice()" [disabled]="busy() || loading()">
-          {{ busy() ? 'Đang gửi…' : 'Yêu cầu xuất hóa đơn' }}
+  <section class="lookup-layout" aria-labelledby="tracking-title">
+    <div class="lookup-content">
+      <form class="lookup-form" (submit)="$event.preventDefault(); search()">
+        <h1 id="tracking-title" #screenHeading tabindex="-1">Tra cứu đơn hàng</h1>
+        <p class="lookup-intro muted">
+          Dùng số điện thoại đã đăng ký tại cửa hàng để xem tiến độ đơn hàng của bạn.
+        </p>
+        <div class="field">
+          <label for="lookup-phone">Số điện thoại</label>
+          <input
+            id="lookup-phone"
+            type="tel"
+            inputmode="numeric"
+            autocomplete="tel"
+            maxlength="10"
+            placeholder="Ví dụ: 0901234567"
+            [formControl]="phone"
+            [attr.aria-describedby]="phone.touched && phone.invalid ? 'phone-error' : null"
+            [attr.aria-invalid]="phone.touched && phone.invalid"
+          />
+          @if (phone.touched && phone.invalid) {
+            <small id="phone-error" class="field-error">Nhập 10 chữ số, bắt đầu bằng số 0.</small>
+          }
+        </div>
+        @if (error()) {
+          <p class="notice error" role="alert">{{ error() }}</p>
+        }
+        <button type="submit" [disabled]="loading()">
+          {{ loading() ? 'Đang tra cứu…' : 'Tra cứu' }}
         </button>
-      }
-    } @else if (!loading()) {
-      <button class="secondary" (click)="detail(order.id)">Tải lại trạng thái hóa đơn</button>
-    }
-    <div class="actions" style="margin-top: 28px">
-      <button class="secondary" (click)="back()" [disabled]="busy() || loading()">
-        Quay lại danh sách</button
-      ><button class="ghost" (click)="reset()" [disabled]="busy() || loading()">
-        Tra cứu số khác
-      </button>
+        @if (loading()) {
+          <p class="sr-only" role="status">Đang tra cứu đơn hàng…</p>
+        }
+      </form>
+      <a class="preview-link" routerLink="/preview">Xem thử rèm trong ảnh phòng của bạn</a>
     </div>
+    <img class="lookup-photo" src="curtain-linen.jpg" width="1080" height="810" alt="" />
   </section>
 } @else {
-  <section class="card">
-    <h2>Danh sách đơn hàng</h2>
-    @if (!orders().length && !loading()) {
-      <p class="empty">Không tìm thấy đơn hàng ở trang này.</p>
-    }
-    @for (order of orders(); track order.id) {
-      <article class="order-card">
-        <div class="page-header">
-          <div>
-            <h3>
-              Đơn hàng <code>{{ order.id.slice(0, 8) }}</code>
-            </h3>
-            <p class="muted">Ngày tạo: {{ order.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</p>
-          </div>
-          <app-status-badge [status]="order.status" />
+  <header class="tracking-heading">
+    <h1 #screenHeading tabindex="-1">
+      {{ selected() ? 'Chi tiết đơn hàng' : 'Đơn hàng của bạn' }}
+    </h1>
+  </header>
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="notice success" role="status">{{ success() }}</p>
+  }
+  @if (loading()) {
+    <p role="status">Đang tải đơn hàng…</p>
+  }
+  @if (selected(); as order) {
+    <section class="card details">
+      <div class="page-header">
+        <h2>
+          Đơn hàng <code>{{ order.id.slice(0, 8) }}</code>
+        </h2>
+        <app-status-badge [status]="order.status" />
+      </div>
+      <p class="muted">
+        Mã đầy đủ: <code>{{ order.id }}</code>
+      </p>
+      <p><strong>Ngày tạo</strong><br />{{ order.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</p>
+      <h3>Hạng mục rèm</h3>
+      @for (c of order.curtains; track c.id; let i = $index) {
+        <div class="order-card">
+          <strong>Rèm {{ i + 1 }}</strong>
+          <p>{{ c.width | number: '1.0-3' }} m × {{ c.height | number: '1.0-3' }} m</p>
         </div>
-        <button class="secondary" (click)="detail(order.id)" [disabled]="loading()">
-          Xem chi tiết
+      }
+      <h3>Giá đơn hàng</h3>
+      @if (order.price; as price) {
+        <p class="price">{{ price.total | currency: 'VND' : 'symbol' : '1.0-0' }}</p>
+        <div class="form-grid">
+          <p>Tiền trước thuế: {{ price.subtotal | currency: 'VND' : 'symbol' : '1.0-0' }}</p>
+          <p>
+            Thuế: {{ price.taxRate * 100 | number: '1.0-2' }}% · Giảm giá: {{ price.discount }}%
+          </p>
+        </div>
+      } @else {
+        <p class="muted">Chưa được tính</p>
+      }
+      <hr class="divider" />
+      <h3>Yêu cầu xuất hóa đơn</h3>
+      @if (invoice(); as request) {
+        <p>
+          Trạng thái:
+          {{
+            request.status === 'ISSUED'
+              ? 'Đã xuất hóa đơn'
+              : request.status === 'PENDING'
+                ? 'Chờ xuất hóa đơn'
+                : 'Chưa yêu cầu'
+          }}
+        </p>
+        @if (request.status === 'NOT_REQUESTED' && order.status === 'COMPLETED') {
+          <button (click)="requestInvoice()" [disabled]="busy() || loading()">
+            {{ busy() ? 'Đang gửi…' : 'Yêu cầu xuất hóa đơn' }}
+          </button>
+        }
+      } @else if (!loading()) {
+        <button class="secondary" (click)="detail(order.id)">Tải lại trạng thái hóa đơn</button>
+      }
+      <div class="actions" style="margin-top: 28px">
+        <button class="secondary" (click)="back()" [disabled]="busy() || loading()">
+          Quay lại danh sách</button
+        ><button class="ghost" (click)="reset()" [disabled]="busy() || loading()">
+          Tra cứu số khác
         </button>
-      </article>
-    }
-    <div class="pagination">
-      <button class="secondary" (click)="search(page() - 1)" [disabled]="page() === 0 || loading()">
-        Trước</button
-      ><span>Trang {{ page() + 1 }}</span
-      ><button class="secondary" (click)="search(page() + 1)" [disabled]="!hasNext() || loading()">
-        Sau
+      </div>
+    </section>
+  } @else {
+    <section class="card details" aria-label="Kết quả tra cứu">
+      @if (!orders().length && !loading()) {
+        <p class="empty">Không tìm thấy đơn hàng. Kiểm tra số điện thoại đã đăng ký và thử lại.</p>
+      }
+      @for (order of orders(); track order.id) {
+        <article class="order-card">
+          <div class="page-header">
+            <div>
+              <h3>
+                Đơn hàng <code>{{ order.id.slice(0, 8) }}</code>
+              </h3>
+              <p class="muted">Ngày tạo: {{ order.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</p>
+            </div>
+            <app-status-badge [status]="order.status" />
+          </div>
+          <button class="secondary" (click)="detail(order.id)" [disabled]="loading()">
+            Xem chi tiết
+          </button>
+        </article>
+      }
+      @if (page() > 0 || hasNext()) {
+        <div class="pagination">
+          <button
+            class="secondary"
+            (click)="search(page() - 1)"
+            [disabled]="page() === 0 || loading()"
+          >
+            Trước</button
+          ><span>Trang {{ page() + 1 }}</span
+          ><button
+            class="secondary"
+            (click)="search(page() + 1)"
+            [disabled]="!hasNext() || loading()"
+          >
+            Sau
+          </button>
+        </div>
+      }
+      <button class="ghost" style="margin-top: 18px" (click)="reset()" [disabled]="loading()">
+        Tra cứu số khác
       </button>
-    </div>
-    <button class="ghost" style="margin-top: 24px" (click)="reset()" [disabled]="loading()">
-      Tra cứu số khác
-    </button>
-  </section>
+    </section>
+  }
 }

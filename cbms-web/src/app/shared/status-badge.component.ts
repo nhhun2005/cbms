@@ -16,13 +16,13 @@ export const statusLabels: Record<OrderStatus, string> = {
     `
       .badge {
         display: inline-block;
-        padding: 8px 14px;
-        border-radius: 8px;
-        background: #eaf1f9;
-        color: #183648;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: var(--surface-muted);
+        color: var(--text);
         white-space: nowrap;
-        font-size: 15px;
-        font-weight: 600;
+        font-size: 0.75rem;
+        font-weight: 750;
       }
       .SEWING,
       .INSTALLING {
@@ -30,12 +30,12 @@ export const statusLabels: Record<OrderStatus, string> = {
         color: #78501a;
       }
       .COMPLETED {
-        background: #e4f3e8;
-        color: #065b53;
+        background: var(--accent-wash);
+        color: var(--primary-text);
       }
       .CANCELED {
-        background: #fceceb;
-        color: #a23f35;
+        background: var(--danger-wash);
+        color: var(--danger);
       }
     `,
   ],

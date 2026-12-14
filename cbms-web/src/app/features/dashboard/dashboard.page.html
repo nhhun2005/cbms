@@ -1,0 +1,103 @@
+<header class="page-header dashboard-heading">
+  <div>
+    <h1>Tổng quan cửa hàng</h1>
+    <p>Ngày {{ today | date: 'dd/MM/yyyy' : '+0700' }}</p>
+  </div>
+  @if (canReadOrders() && session.has('WRITE_ORDERS') && session.has('READ_CUSTOMERS')) {
+    <a class="button" routerLink="/manage/orders/new">Tạo đơn hàng</a>
+  }
+</header>
+
+<div class="dashboard-grid" [class.single-column]="!canReadOrders()">
+  @if (canReadOrders()) {
+    <div>
+      <section class="card order-queue" aria-labelledby="queue-title">
+        <div class="queue-heading">
+          <div>
+            <h2 id="queue-title">Đơn đang xử lý</h2>
+            <p class="muted">Xếp từ đơn có ngày tạo sớm nhất.</p>
+          </div>
+          <a routerLink="/manage/orders">Tất cả đơn hàng</a>
+        </div>
+        @if (ordersLoading()) {
+          <p class="empty" role="status">Đang tải đơn hàng…</p>
+        } @else if (ordersError()) {
+          <p class="notice error" role="alert">{{ ordersError() }}</p>
+          <button class="secondary" type="button" (click)="loadOrders()">Tải lại đơn hàng</button>
+        } @else if (ongoing().length) {
+          <ul class="queue-list">
+            @for (order of ongoing().slice(0, 5); track order.id) {
+              <li>
+                <div class="queue-order">
+                  <a [routerLink]="['/manage/orders', order.id]">
+                    {{ order.customer?.name ?? 'Chi tiết đơn hàng' }}
+                  </a>
+                  <span class="muted">
+                    <code>{{ order.id.slice(0, 8) }}</code> ·
+                    {{ order.createdAt | date: 'dd/MM/yyyy' : '+0700' }}
+                  </span>
+                </div>
+                <app-status-badge [status]="order.status" />
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty">Hiện không có đơn đang xử lý.</p>
+        }
+      </section>
+      @if (!ordersLoading() && !ordersError()) {
+        <section class="card" aria-labelledby="progress-title">
+          <h2 id="progress-title">Tiến độ đơn hàng</h2>
+          <p class="muted">Phân bố trạng thái của {{ orders().length }} đơn.</p>
+          <ul class="stage-list">
+            @for (stage of stages(); track stage.status) {
+              <li>
+                <span>{{ stage.label }}</span>
+                <span class="stage-track" aria-hidden="true"
+                  ><i [style.width.%]="stage.share"></i
+                ></span>
+                <strong>{{ stage.count }}</strong>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  }
+  <div>
+    @if (canReadInvoices()) {
+      <section class="card invoice-queue" aria-labelledby="invoice-queue-title">
+        <h2 id="invoice-queue-title">Yêu cầu hóa đơn</h2>
+        @if (invoicesLoading()) {
+          <p role="status">Đang tải yêu cầu…</p>
+        } @else if (invoicesError()) {
+          <p class="notice error" role="alert">{{ invoicesError() }}</p>
+          <button class="secondary" type="button" (click)="loadInvoices()">Tải lại yêu cầu</button>
+        } @else {
+          <p class="invoice-total">
+            <strong>{{ pending() }}</strong> chờ xử lý
+          </p>
+          <a routerLink="/manage/invoices">Quản lý hóa đơn</a>
+        }
+      </section>
+    }
+    @if (canReadOrders() && !ordersLoading() && !ordersError()) {
+      <section class="card" aria-labelledby="month-title">
+        <h2 id="month-title">Đơn tạo trong tháng {{ today | date: 'MM/yyyy' : '+0700' }}</h2>
+        <dl class="month-stats">
+          <div>
+            <dt>Tổng số đơn mới</dt>
+            <dd>{{ monthly().length }}</dd>
+          </div>
+          <div>
+            <dt>Đã hoàn thành</dt>
+            <dd>{{ completed() }}</dd>
+          </div>
+        </dl>
+      </section>
+    }
+  </div>
+</div>
+@if (!canReadOrders() && !canReadInvoices()) {
+  <p class="empty">Tài khoản chưa có quyền xem dữ liệu tổng quan.</p>
+}

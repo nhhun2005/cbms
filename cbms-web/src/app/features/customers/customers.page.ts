@@ -52,13 +52,23 @@ export class CustomersPage implements OnInit {
     gender: new FormControl<Customer['gender']>(null),
     address: new FormControl('', { nonNullable: true, validators: Validators.maxLength(255) }),
   });
-  readonly addressForm = new FormGroup({
-    type: new FormControl<CustomerAddress['type']>('RESIDENTIAL', { nonNullable: true }),
-    address: new FormControl('', {
-      nonNullable: true,
-      validators: [nonBlank, Validators.maxLength(255)],
-    }),
-  });
+  readonly addressForm = new FormGroup(
+    {
+      type: new FormControl<CustomerAddress['type']>('RESIDENTIAL', { nonNullable: true }),
+      address: new FormControl('', {
+        nonNullable: true,
+        validators: [nonBlank, Validators.maxLength(255)],
+      }),
+      latitude: new FormControl<number | null>(null, [Validators.min(-90), Validators.max(90)]),
+      longitude: new FormControl<number | null>(null, [Validators.min(-180), Validators.max(180)]),
+    },
+    {
+      validators: (group) =>
+        (group.get('latitude')?.value === null) === (group.get('longitude')?.value === null)
+          ? null
+          : { coordinatePair: true },
+    },
+  );
   ngOnInit(): void {
     void this.load();
   }
@@ -143,6 +153,8 @@ export class CustomersPage implements OnInit {
     this.addressForm.reset({
       type: address?.type ?? 'RESIDENTIAL',
       address: address?.address ?? '',
+      latitude: address?.latitude ?? null,
+      longitude: address?.longitude ?? null,
     });
   }
   async saveAddress(): Promise<void> {
@@ -157,8 +169,6 @@ export class CustomersPage implements OnInit {
     const input = {
       ...v,
       address: v.address.trim(),
-      latitude: address?.latitude ?? null,
-      longitude: address?.longitude ?? null,
     };
     await this.mutation(async () => {
       await firstValueFrom(

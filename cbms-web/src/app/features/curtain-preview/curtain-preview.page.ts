@@ -1,8 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   ElementRef,
   InjectionToken,
+  Injector,
   OnDestroy,
   computed,
   effect,
@@ -35,6 +37,8 @@ export class CurtainPreviewPage implements OnDestroy {
   readonly error = signal('');
   readonly status = this.state.status.asReadonly();
   readonly editing = computed(() => ['SELECTING_REGION', 'IMAGE_ERROR'].includes(this.status()));
+  readonly steps = ['Chọn ảnh', 'Chọn vùng treo', 'Xem rèm 3D'];
+  readonly activeStep = computed(() => (!this.state.imageUrl() ? 0 : this.editing() ? 1 : 2));
   readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   readonly overlay = viewChild<ElementRef<HTMLElement>>('overlay');
   readonly matrix = computed(() => inverseHomography(this.state.corners()));
@@ -70,6 +74,7 @@ export class CurtainPreviewPage implements OnDestroy {
   private drag: { index: number; pointerId: number } | null = null;
   private pendingPhoto: { element: HTMLImageElement; url: string } | null = null;
   private modelRequest: AbortController | null = null;
+  private readonly injector = inject(Injector);
   private readonly loadRenderer = inject(CURTAIN_RENDERER);
   private renderer: CurtainRenderer | null = null;
   private canvas: HTMLCanvasElement | null = null;
@@ -207,6 +212,21 @@ export class CurtainPreviewPage implements OnDestroy {
               y: Math.max(0, Math.min(1, p.y + (direction[1] * step) / bounds.height)),
             },
       ),
+    );
+  }
+
+  useSampleRegion(): void {
+    if (!this.editing() || !this.state.imageUrl()) return;
+    this.cancelDrag();
+    this.state.corners.set([
+      { x: 0.25, y: 0.2 },
+      { x: 0.75, y: 0.2 },
+      { x: 0.75, y: 0.8 },
+      { x: 0.25, y: 0.8 },
+    ]);
+    afterNextRender(
+      () => this.stage()?.nativeElement.querySelector<SVGElement>('g[tabindex]')?.focus(),
+      { injector: this.injector },
     );
   }
 

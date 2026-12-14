@@ -14,7 +14,7 @@ npm ci
 npm start
 ```
 
-Mở http://localhost:4200. Development API URL nằm tại `src/environments/environment.ts`, mặc định `http://localhost:8080/api/v1`. Dùng cùng hostname localhost cho frontend/backend để cookie SameSite hoạt động đúng. Backend CORS hiện hỗ trợ localhost/127.0.0.1:4200.
+Mở http://localhost:4200 hoặc http://127.0.0.1:4200. Angular dev server chuyển tiếp `/api/**` đến backend ở `http://127.0.0.1:8080` theo `proxy.conf.json`. Trình duyệt gửi API cùng origin với trang web để cookie phiên và CSRF hoạt động với cả hai hostname. Khởi động lại `npm start` sau khi đổi cấu hình proxy.
 
 ## Backend và phiên đăng nhập
 

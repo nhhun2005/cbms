@@ -67,7 +67,7 @@ public class UserServiceImplement implements UserService {
                 .orElseThrow(() -> new UserNotExistsException("User does not exist"));
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new InvalidUserCredentialsException("Wrong password");
+            throw new IllegalArgumentException("Mật khẩu của tài khoản được cập nhật không đúng.");
         }
         user.setName(request.name().trim());
         repository.save(user);

@@ -1,0 +1,119 @@
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(220px, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.dashboard-grid.single-column {
+  grid-template-columns: minmax(0, 420px);
+}
+.queue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.queue-heading h2 {
+  margin-bottom: 5px;
+}
+.queue-heading p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.queue-heading a,
+.invoice-queue a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 750;
+  text-decoration: underline;
+}
+.queue-list,
+.stage-list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.queue-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.queue-list li:last-child {
+  padding-bottom: 0;
+}
+.queue-order {
+  display: grid;
+  gap: 2px;
+  font-size: 0.8125rem;
+}
+.queue-order a {
+  width: fit-content;
+  font-weight: 800;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+}
+.invoice-queue {
+  background: var(--accent-wash);
+}
+.invoice-total {
+  margin: 6px 0 4px;
+  color: var(--primary-text);
+}
+.invoice-total strong {
+  font-size: 1.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.stage-list {
+  display: grid;
+  gap: 12px;
+}
+.stage-list li {
+  display: grid;
+  grid-template-columns: 6.4rem minmax(0, 1fr) minmax(2ch, auto);
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+.stage-list strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.stage-track {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+}
+.stage-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+.month-stats {
+  margin: 0;
+}
+.month-stats div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--border);
+}
+.month-stats dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1040px) and (min-width: 881px), (max-width: 740px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

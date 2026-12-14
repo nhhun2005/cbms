@@ -1,18 +1,39 @@
 <header class="preview-heading">
-  <h1>{{ state.imageUrl() ? 'Xem thử rèm trong phòng của bạn' : 'Xem thử rèm 3D' }}</h1>
-  @if (!state.imageUrl()) {
-    <p class="muted">Chọn ảnh không gian cần lắp rèm để bắt đầu.</p>
-  }
+  <h1>Xem thử rèm 3D</h1>
+  <p class="muted">Xem chất liệu và kiểu phủ rèm trên ảnh căn phòng của bạn.</p>
 </header>
+<ol class="preview-steps" aria-label="Các bước xem thử rèm">
+  @for (step of steps; track step; let index = $index) {
+    <li
+      [class.current]="index === activeStep()"
+      [class.finished]="index < activeStep()"
+      [attr.aria-current]="index === activeStep() ? 'step' : null"
+    >
+      <span aria-hidden="true">{{ index + 1 }}</span
+      >{{ step }}
+    </li>
+  }
+</ol>
 @if (error()) {
   <p class="notice error" role="alert">{{ error() }}</p>
 }
 @if (status() === 'IMAGE_LOADING') {
   <p role="status">Đang đọc ảnh…</p>
 }
-<div class="preview-grid">
-  <section class="card">
-    <h2>{{ state.imageUrl() ? 'Ảnh phòng' : 'Bước 1 · Chọn ảnh nơi lắp đặt' }}</h2>
+<div class="preview-grid" [class.has-photo]="state.imageUrl()">
+  <section [class.card]="state.imageUrl()" aria-label="Ảnh phòng">
+    @if (state.imageUrl()) {
+      <h2>Ảnh phòng</h2>
+    }
+    @if (editing() && state.imageUrl()) {
+      <p id="corner-instructions" class="muted">
+        Chọn từ góc trên trái theo chiều kim đồng hồ. Kéo điểm hoặc dùng phím mũi tên để chỉnh, giữ
+        Shift để di chuyển xa hơn.
+      </p>
+      <button class="secondary sample-region" type="button" (click)="useSampleRegion()">
+        Đặt vùng mẫu
+      </button>
+    }
     @if (state.imageUrl(); as url) {
       <div
         #stage
@@ -41,12 +62,14 @@
             [attr.viewBox]="viewBox()"
             preserveAspectRatio="xMidYMid meet"
             aria-label="Vùng chọn bốn góc treo rèm"
+            aria-describedby="corner-instructions"
           >
             @if (state.corners().length > 1) {
               <polygon
                 [attr.points]="polygon()"
-                fill="rgba(8,120,108,.12)"
-                stroke="#08786c"
+                fill="var(--accent-wash)"
+                fill-opacity="0.35"
+                stroke="var(--primary)"
                 stroke-width="3"
                 stroke-dasharray="10 7"
                 vector-effect="non-scaling-stroke"
@@ -64,7 +87,7 @@
                   [attr.cx]="point.x * state.dimensions().width"
                   [attr.cy]="point.y * state.dimensions().height"
                   [attr.r]="handleRadius()"
-                  fill="#08786c"
+                  fill="var(--primary)"
                   stroke="white"
                   stroke-width="3"
                   vector-effect="non-scaling-stroke"
@@ -86,10 +109,6 @@
       </div>
       @if (editing()) {
         <p aria-live="polite">{{ state.corners().length }} / 4 góc đã chọn</p>
-        <p class="muted" id="corner-instructions">
-          Chọn lần lượt góc trên trái, trên phải, dưới phải, dưới trái. Kéo từng điểm hoặc dùng phím
-          mũi tên để điều chỉnh.
-        </p>
         @if (state.corners().length === 4 && !valid()) {
           <p class="notice error" role="alert">
             Kiểm tra thứ tự các góc và điều chỉnh để vùng chọn đủ lớn, lồi và không tự cắt.
@@ -100,95 +119,91 @@
         @if (editing()) {
           <button type="button" class="secondary" (click)="resetCorners()">Chọn lại bốn góc</button>
         }
-        <label class="button secondary" for="room-photo">Chọn ảnh khác</label>
+        <button type="button" class="secondary" (click)="photoInput.click()">Chọn ảnh khác</button>
       </div>
     } @else {
       <div class="upload-zone">
-        <span class="upload-symbol" aria-hidden="true">↑</span>
-        <h3>Tải ảnh không gian cần lắp rèm</h3>
+        <h2>Chọn ảnh phòng</h2>
         <p class="muted">JPG, PNG hoặc WebP · Tối đa 10 MB</p>
-        <label class="button" for="room-photo">Chọn ảnh từ thiết bị</label>
+        <button type="button" (click)="photoInput.click()">Chọn ảnh từ thiết bị</button>
+        <p class="privacy-note muted">Ảnh chỉ được xử lý trên thiết bị của bạn.</p>
       </div>
     }
     <input
-      class="file-input"
+      #photoInput
+      hidden
       id="room-photo"
       type="file"
       accept="image/jpeg,image/png,image/webp"
       (change)="upload($event)"
     />
   </section>
-  <aside class="card preview-options">
-    @if (!state.imageUrl()) {
-      <h2>Các bước thực hiện</h2>
-      <ol class="steps">
-        <li>Chọn ảnh phòng</li>
-        <li>Chọn bốn góc vùng treo</li>
-        <li>Xem và điều chỉnh rèm 3D</li>
-      </ol>
-    } @else if (editing()) {
-      <h2>Vùng treo rèm</h2>
-      <button type="button" [disabled]="!valid()" (click)="confirmSelection()">
-        Xác nhận vùng chọn
-      </button>
-    } @else if (status() !== 'IMAGE_LOADING') {
-      <h2>Xem thử rèm 3D</h2>
-      @switch (status()) {
-        @case ('MODEL_LOADING') {
-          <p role="status">Đang tải mô hình rèm…</p>
+  @if (state.imageUrl()) {
+    <aside class="card preview-options">
+      @if (editing()) {
+        <h2>Vùng treo rèm</h2>
+        <button type="button" [disabled]="!valid()" (click)="confirmSelection()">
+          Xác nhận vùng chọn
+        </button>
+      } @else if (status() !== 'IMAGE_LOADING') {
+        <h2>Xem thử rèm 3D</h2>
+        @switch (status()) {
+          @case ('MODEL_LOADING') {
+            <p role="status">Đang tải mô hình rèm…</p>
+          }
+          @case ('READY') {
+            <fieldset class="fabric-picker">
+              <legend>Chất liệu vải</legend>
+              @for (fabric of fabrics; track fabric.id) {
+                <label class="fabric-option">
+                  <input
+                    type="radio"
+                    name="preview-fabric"
+                    [value]="fabric.id"
+                    [checked]="selectedFabric().id === fabric.id"
+                    (change)="state.materialId.set(fabric.id)"
+                  />
+                  <span
+                    class="fabric-swatch"
+                    [class.woven]="fabric.weaveStrength > 0"
+                    [style.background-color]="fabric.color"
+                    aria-hidden="true"
+                  ></span>
+                  <span>{{ fabric.name }}</span>
+                </label>
+              }
+            </fieldset>
+            <div class="curtain-controls">
+              @for (control of controls; track control.key) {
+                <label>
+                  <span>{{ control.label }}</span>
+                  <span>{{ state.transform()[control.key] * 100 | number: '1.0-0' }}%</span>
+                  <input
+                    type="range"
+                    [attr.aria-label]="control.label"
+                    [attr.aria-valuetext]="
+                      (state.transform()[control.key] * 100 | number: '1.0-0') + '%'
+                    "
+                    [min]="control.min"
+                    [max]="control.max"
+                    [value]="state.transform()[control.key] * 100"
+                    (input)="updateTransform(control.key, $event)"
+                  />
+                </label>
+              }
+            </div>
+            <button type="button" class="secondary" (click)="resetTransform()">
+              Đặt lại thông số
+            </button>
+          }
+          @default {
+            <button type="button" (click)="confirmSelection()">Thử lại</button>
+          }
         }
-        @case ('READY') {
-          <fieldset class="fabric-picker">
-            <legend>Chất liệu vải</legend>
-            @for (fabric of fabrics; track fabric.id) {
-              <label class="fabric-option">
-                <input
-                  type="radio"
-                  name="preview-fabric"
-                  [value]="fabric.id"
-                  [checked]="selectedFabric().id === fabric.id"
-                  (change)="state.materialId.set(fabric.id)"
-                />
-                <span
-                  class="fabric-swatch"
-                  [class.woven]="fabric.weaveStrength > 0"
-                  [style.background-color]="fabric.color"
-                  aria-hidden="true"
-                ></span>
-                <span>{{ fabric.name }}</span>
-              </label>
-            }
-          </fieldset>
-          <div class="curtain-controls">
-            @for (control of controls; track control.key) {
-              <label>
-                <span>{{ control.label }}</span>
-                <span>{{ state.transform()[control.key] * 100 | number: '1.0-0' }}%</span>
-                <input
-                  type="range"
-                  [attr.aria-label]="control.label"
-                  [attr.aria-valuetext]="
-                    (state.transform()[control.key] * 100 | number: '1.0-0') + '%'
-                  "
-                  [min]="control.min"
-                  [max]="control.max"
-                  [value]="state.transform()[control.key] * 100"
-                  (input)="updateTransform(control.key, $event)"
-                />
-              </label>
-            }
-          </div>
-          <button type="button" class="secondary" (click)="resetTransform()">
-            Đặt lại thông số
-          </button>
-        }
-        @default {
-          <button type="button" (click)="confirmSelection()">Thử lại</button>
-        }
+        <button type="button" class="secondary" (click)="editSelection()">
+          Điều chỉnh vùng chọn
+        </button>
       }
-      <button type="button" class="secondary" (click)="editSelection()">
-        Điều chỉnh vùng chọn
-      </button>
-    }
-  </aside>
+    </aside>
+  }
 </div>

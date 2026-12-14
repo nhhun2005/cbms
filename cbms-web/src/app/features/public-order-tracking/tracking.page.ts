@@ -1,4 +1,13 @@
-import { Component, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -10,59 +19,22 @@ import { PublicOrderSummary, TrackingApi } from './tracking.api';
 
 @Component({
   selector: 'app-tracking-page',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, DecimalPipe, StatusBadgeComponent],
-  templateUrl: './tracking.page.html',
-  styles: [
-    `
-      .lookup-form {
-        max-width: 640px;
-        margin: 40px auto;
-        padding: 32px;
-      }
-      .lookup-form h2 {
-        font-size: 24px;
-      }
-      .lookup-form button {
-        width: 100%;
-        margin-top: 24px;
-      }
-      .tracking-heading h1 {
-        font-size: 34px;
-      }
-      .order-card {
-        border: 1px solid #d6e0e5;
-        background: #fafcfd;
-        border-radius: 12px;
-        padding: 24px;
-        margin: 16px 0;
-      }
-      .price {
-        font-size: 27px;
-        font-weight: 700;
-        color: #065b53;
-      }
-      .details {
-        max-width: 960px;
-      }
-      .lookup-icon {
-        font-size: 38px;
-        color: #08786c;
-        margin-bottom: 20px;
-      }
-      @media (max-width: 650px) {
-        .tracking-heading h1 {
-          font-size: 28px;
-        }
-        .lookup-form {
-          padding: 24px;
-        }
-      }
-    `,
+  imports: [
+    ReactiveFormsModule,
+    CurrencyPipe,
+    DatePipe,
+    DecimalPipe,
+    RouterLink,
+    StatusBadgeComponent,
   ],
+  templateUrl: './tracking.page.html',
+  styleUrl: './tracking.page.css',
 })
 export class TrackingPage {
   private readonly api = inject(TrackingApi);
   private readonly confirm = inject(ConfirmationService);
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('screenHeading');
   readonly phone = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, Validators.pattern(/^0[0-9]{9}$/)],
@@ -79,7 +51,7 @@ export class TrackingPage {
   readonly page = signal(0);
   private lookupPhone = '';
   async search(page = 0): Promise<void> {
-    if (this.loading()) return;
+    if (this.loading() || this.busy()) return;
     if (this.phone.invalid) {
       this.phone.markAsTouched();
       return;
@@ -97,6 +69,7 @@ export class TrackingPage {
       this.hasNext.set(result.hasNext);
       this.page.set(page);
       this.searched.set(true);
+      this.focusHeading();
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -104,7 +77,7 @@ export class TrackingPage {
     }
   }
   async detail(id: string): Promise<void> {
-    if (this.loading()) return;
+    if (this.loading() || this.busy()) return;
     this.loading.set(true);
     this.error.set('');
     this.success.set('');
@@ -112,6 +85,7 @@ export class TrackingPage {
     try {
       const order = await firstValueFrom(this.api.detail(id, this.lookupPhone));
       this.selected.set(order);
+      this.focusHeading();
       try {
         this.invoice.set(await firstValueFrom(this.api.requestStatus(id, this.lookupPhone)));
       } catch (e) {
@@ -167,11 +141,17 @@ export class TrackingPage {
     this.error.set('');
     this.success.set('');
     this.page.set(0);
+    this.focusHeading();
   }
   back(): void {
     this.selected.set(null);
     this.invoice.set(null);
     this.error.set('');
     this.success.set('');
+    this.focusHeading();
+  }
+
+  private focusHeading(): void {
+    afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
   }
 }

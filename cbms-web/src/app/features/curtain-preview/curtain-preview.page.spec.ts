@@ -65,6 +65,21 @@ describe('CurtainPreviewPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('allows a keyboard user to start with four valid corners without pointer input', () => {
+    page.state.corners.set([]);
+    fixture.detectChanges();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    const setup = buttons.find((button) => button.textContent?.trim() === 'Đặt vùng mẫu');
+    const confirm = buttons.find((button) => button.textContent?.trim() === 'Xác nhận vùng chọn');
+    expect(confirm?.disabled).toBe(true);
+
+    setup?.click();
+    fixture.detectChanges();
+
+    expect(page.state.corners()).toHaveLength(4);
+    expect(confirm?.disabled).toBe(false);
+  });
+
   it('hides the overlay while loading, allows retry and reuses the model after editing', async () => {
     renderer.loadModel.mockRejectedValueOnce(new Error('404'));
     const first = page.confirmSelection();

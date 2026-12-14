@@ -15,6 +15,7 @@ import { StatusBadgeComponent, statusLabels } from '../../shared/status-badge.co
   selector: 'app-orders-page',
   imports: [DatePipe, ReactiveFormsModule, RouterLink, StatusBadgeComponent],
   templateUrl: './orders.page.html',
+  styleUrl: './orders.page.css',
 })
 export class OrdersPage implements OnInit {
   private readonly api = inject(OrderApi);
@@ -23,11 +24,12 @@ export class OrdersPage implements OnInit {
   readonly orders = signal<Order[]>([]);
   readonly customers = signal<Customer[]>([]);
   readonly users = signal<User[]>([]);
-  readonly loading = signal(true);
+  readonly loading = signal(false);
   readonly error = signal('');
+  readonly filterError = signal('');
+  readonly filtersLoading = signal(false);
   readonly page = signal(0);
   readonly query = signal('');
-  readonly labels = statusLabels;
   readonly session = inject(SessionService);
   readonly statuses = Object.entries(statusLabels);
   readonly form = new FormGroup({
@@ -54,8 +56,11 @@ export class OrdersPage implements OnInit {
     void this.loadFilters();
   }
   async loadFilters(): Promise<void> {
+    if (this.filtersLoading()) return;
+    this.filtersLoading.set(true);
+    this.filterError.set('');
     try {
-      const [customers, users] = await Promise.all([
+      const [customers, staff] = await Promise.allSettled([
         this.session.has('READ_CUSTOMERS')
           ? firstValueFrom(this.customerApi.list())
           : Promise.resolve([]),
@@ -63,13 +68,24 @@ export class OrdersPage implements OnInit {
           ? firstValueFrom(this.staffApi.assignable())
           : Promise.resolve([]),
       ]);
-      this.customers.set(customers);
-      this.users.set(users);
-    } catch (e) {
-      this.error.set(errorMessage(e));
+      if (customers.status === 'fulfilled') this.customers.set(customers.value);
+      if (staff.status === 'fulfilled') this.users.set(staff.value);
+      if (customers.status === 'rejected' || staff.status === 'rejected') {
+        this.filterError.set('Một số lựa chọn lọc chưa tải được.');
+      }
+    } finally {
+      this.filtersLoading.set(false);
     }
   }
+
+  clear(): void {
+    if (this.loading()) return;
+    this.form.reset();
+    void this.load();
+  }
+
   async load(): Promise<void> {
+    if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
     this.page.set(0);

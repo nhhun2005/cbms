@@ -24,15 +24,13 @@ import { ConfirmationService } from './confirmation.service';
   styles: [
     `
       dialog {
-        border: 1px solid #d6e0e5;
-        border-radius: 14px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
         max-width: 480px;
         width: calc(100% - 40px);
         padding: 28px;
-        color: #203240;
-      }
-      dialog::backdrop {
-        background: rgb(24 54 72 / 0.5);
+        color: var(--text);
+        background: var(--surface);
       }
       h2 {
         margin-top: 0;

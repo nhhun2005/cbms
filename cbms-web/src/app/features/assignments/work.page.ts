@@ -56,7 +56,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
   styles: [
     `
       .job {
-        background: #f7fafb;
+        background: var(--surface-muted);
         border-radius: 14px;
         padding: 24px;
         margin-bottom: 24px;

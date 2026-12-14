@@ -1,70 +1,112 @@
 <header class="page-header">
   <div>
-    <h1>Danh sách đơn hàng</h1>
-    <p>Tìm kiếm và lọc theo khách hàng, trạng thái hoặc nhân viên</p>
+    <h1>Đơn hàng</h1>
+    <p>Tìm đơn và theo dõi tiến độ may, lắp đặt.</p>
   </div>
   @if (session.has('WRITE_ORDERS') && session.has('READ_CUSTOMERS')) {
     <a class="button" routerLink="/manage/orders/new">Tạo đơn hàng</a>
   }
 </header>
-<form class="card" [formGroup]="form" (ngSubmit)="load()">
-  <h2>Tìm kiếm đơn hàng</h2>
-  <div class="form-grid">
-    <div class="field">
-      <label for="order-search">Mã đơn, tên hoặc số điện thoại</label
-      ><input id="order-search" formControlName="query" type="search" />
+<section class="card order-register" aria-label="Danh sách đơn hàng">
+  <form
+    class="order-filters"
+    [formGroup]="form"
+    (ngSubmit)="load()"
+    aria-label="Tìm và lọc đơn hàng"
+  >
+    <div class="primary-filters">
+      <div class="field">
+        <label for="order-search">Tìm đơn hàng</label>
+        <input
+          id="order-search"
+          formControlName="query"
+          type="search"
+          placeholder="Mã đơn, tên hoặc số điện thoại"
+        />
+      </div>
+      <div class="field">
+        <label for="order-status">Trạng thái</label>
+        <select id="order-status" formControlName="status">
+          <option value="">Tất cả trạng thái</option>
+          @for (entry of statuses; track entry[0]) {
+            <option [value]="entry[0]">{{ entry[1] }}</option>
+          }
+        </select>
+      </div>
+      <button type="submit" [disabled]="loading()">Áp dụng</button>
     </div>
-    <div class="field">
-      <label for="order-status">Trạng thái</label
-      ><select id="order-status" formControlName="status">
-        <option value="">Tất cả trạng thái</option>
-        @for (entry of statuses; track entry[0]) {
-          <option [value]="entry[0]">{{ entry[1] }}</option>
-        }
-      </select>
+    <div class="filter-options">
+      @if (session.has('READ_CUSTOMERS') || session.has('READ_EMPLOYEES')) {
+        <details>
+          <summary>Bộ lọc bổ sung</summary>
+          <div class="form-grid">
+            @if (session.has('READ_CUSTOMERS')) {
+              <div class="field">
+                <label for="order-customer">Khách hàng</label>
+                <select id="order-customer" formControlName="customerId">
+                  <option value="">Tất cả khách hàng</option>
+                  @for (c of customers(); track c.id) {
+                    <option [value]="c.id">{{ c.name }} · {{ c.phone }}</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (session.has('READ_EMPLOYEES')) {
+              <div class="field">
+                <label for="order-user">Nhân viên</label>
+                <select id="order-user" formControlName="userId">
+                  <option value="">Tất cả nhân viên</option>
+                  @for (u of users(); track u.id) {
+                    <option [value]="u.id">{{ u.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+          </div>
+          @if (filtersLoading()) {
+            <p class="filter-feedback" role="status">Đang tải bộ lọc…</p>
+          } @else if (filterError()) {
+            <div class="actions filter-feedback">
+              <span role="status">{{ filterError() }}</span>
+              <button class="ghost" type="button" (click)="loadFilters()">Tải lại bộ lọc</button>
+            </div>
+          }
+        </details>
+      }
+      @if (
+        form.controls.query.value ||
+        form.controls.status.value ||
+        form.controls.customerId.value ||
+        form.controls.userId.value
+      ) {
+        <button class="clear-filters" type="button" [disabled]="loading()" (click)="clear()">
+          Xóa bộ lọc
+        </button>
+      }
     </div>
-    <div class="field">
-      <label for="order-customer">Khách hàng</label
-      ><select id="order-customer" formControlName="customerId">
-        <option value="">Tất cả khách hàng</option>
-        @for (c of customers(); track c.id) {
-          <option [value]="c.id">{{ c.name }} · {{ c.phone }}</option>
-        }
-      </select>
-    </div>
-    <div class="field">
-      <label for="order-user">Nhân viên</label
-      ><select id="order-user" formControlName="userId">
-        <option value="">Tất cả nhân viên</option>
-        @for (u of users(); track u.id) {
-          <option [value]="u.id">{{ u.name }}</option>
-        }
-      </select>
-    </div>
-  </div>
-  <div class="actions" style="margin-top: 20px">
-    <button type="submit" [disabled]="loading()">Tìm kiếm</button>
-  </div>
-</form>
-@if (error()) {
-  <p class="notice error" role="alert">{{ error() }}</p>
-}
-<section class="card">
-  <h2>Danh sách đơn hàng</h2>
+  </form>
   @if (loading()) {
-    <p role="status">Đang tải đơn hàng…</p>
-  } @else if (!error() && !filtered().length) {
-    <p class="empty">Không có đơn hàng phù hợp.</p>
-  } @else if (!error()) {
-    <div class="table-wrap">
-      <table>
+    <p class="empty" role="status">Đang tải đơn hàng…</p>
+  } @else if (error()) {
+    <div class="result-message">
+      <p class="notice error" role="alert">{{ error() }}</p>
+      <button type="button" class="secondary" (click)="load()">Thử lại</button>
+    </div>
+  } @else if (!filtered().length) {
+    <p class="empty" role="status">
+      Không tìm thấy đơn hàng phù hợp. Hãy thử từ khóa hoặc bộ lọc khác.
+    </p>
+  } @else {
+    <p class="result-count" role="status">{{ filtered().length }} đơn hàng</p>
+    <div class="table-wrap desktop-register">
+      <table aria-label="Đơn hàng">
         <thead>
           <tr>
             <th scope="col">Mã đơn</th>
             <th scope="col">Khách hàng</th>
             <th scope="col">Ngày tạo</th>
             <th scope="col">Trạng thái</th>
-            <th scope="col">Thao tác</th>
+            <th scope="col"><span class="sr-only">Chi tiết</span></th>
           </tr>
         </thead>
         <tbody>
@@ -74,30 +116,59 @@
                 <code [title]="o.id">{{ o.id.slice(0, 8) }}</code>
               </td>
               <td>
-                {{ o.customer?.name ?? 'Chưa có thông tin' }}
+                <strong>{{ o.customer?.name ?? 'Chưa có thông tin' }}</strong>
                 <div class="muted">{{ o.customer?.phone }}</div>
               </td>
               <td>{{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</td>
               <td><app-status-badge [status]="o.status" /></td>
-              <td>
-                <a class="button secondary" [routerLink]="['/manage/orders', o.id]">Chi tiết</a>
+              <td class="row-action">
+                <a
+                  class="button ghost"
+                  [routerLink]="['/manage/orders', o.id]"
+                  [attr.aria-label]="'Chi tiết đơn ' + o.id.slice(0, 8)"
+                  >Chi tiết</a
+                >
               </td>
             </tr>
           }
         </tbody>
       </table>
     </div>
-    <div class="pagination">
-      <button class="secondary" [disabled]="page() === 0" (click)="page.set(page() - 1)">
-        Trước</button
-      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} đơn</span
-      ><button
-        class="secondary"
-        [disabled]="(page() + 1) * 15 >= filtered().length"
-        (click)="page.set(page() + 1)"
-      >
-        Sau
-      </button>
-    </div>
+    <ul class="mobile-register" aria-label="Đơn hàng">
+      @for (o of visible(); track o.id) {
+        <li>
+          <strong>{{ o.customer?.name ?? 'Chưa có thông tin' }}</strong>
+          <app-status-badge [status]="o.status" />
+          <div class="muted">
+            <code [title]="o.id">{{ o.id.slice(0, 8) }}</code> ·
+            {{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}
+            @if (o.customer?.phone) {
+              <div>{{ o.customer?.phone }}</div>
+            }
+          </div>
+          <a
+            class="button ghost"
+            [routerLink]="['/manage/orders', o.id]"
+            [attr.aria-label]="'Chi tiết đơn ' + o.id.slice(0, 8)"
+            >Chi tiết</a
+          >
+        </li>
+      }
+    </ul>
+    @if (filtered().length > 15) {
+      <nav class="pagination" aria-label="Trang kết quả">
+        <button class="secondary" [disabled]="page() === 0" (click)="page.set(page() - 1)">
+          Trước
+        </button>
+        <span>Trang {{ page() + 1 }} · {{ filtered().length }} đơn</span>
+        <button
+          class="secondary"
+          [disabled]="(page() + 1) * 15 >= filtered().length"
+          (click)="page.set(page() + 1)"
+        >
+          Sau
+        </button>
+      </nav>
+    }
   }
 </section>

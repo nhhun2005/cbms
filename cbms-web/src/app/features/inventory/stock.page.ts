@@ -1,4 +1,14 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -20,6 +30,9 @@ export class StockPage implements OnInit {
   private readonly orderApi = inject(OrderApi);
   private readonly confirm = inject(ConfirmationService);
   private readonly session = inject(SessionService);
+  private readonly injector = inject(Injector);
+  private readonly movementFeedback = viewChild<ElementRef<HTMLElement>>('movementFeedback');
+  private detailTrigger: HTMLElement | null = null;
   readonly materials = signal<Material[]>([]);
   readonly suppliers = signal<Supplier[]>([]);
   readonly orders = signal<Order[]>([]);
@@ -164,8 +177,9 @@ export class StockPage implements OnInit {
       this.busy.set(false);
     }
   }
-  async showMovement(id: string): Promise<void> {
+  async showMovement(id: string, event?: Event): Promise<void> {
     if (this.movementDetailLoading()) return;
+    this.detailTrigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     this.selectedMovement.set(null);
     this.movementDetailLoading.set(true);
     this.movementDetailError.set('');
@@ -175,7 +189,16 @@ export class StockPage implements OnInit {
       this.movementDetailError.set(errorMessage(error));
     } finally {
       this.movementDetailLoading.set(false);
+      afterNextRender(() => this.movementFeedback()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
     }
+  }
+
+  closeMovement(): void {
+    this.selectedMovement.set(null);
+    this.detailTrigger?.focus();
+    this.detailTrigger = null;
   }
   canDelete(m: Movement): boolean {
     if (!this.canManage() || m.type === 'ADJUSTMENT' || m.voidedAt) return false;

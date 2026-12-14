@@ -1,15 +1,14 @@
 <div class="auth-layout">
   <aside class="auth-brand">
-    <a routerLink="/" class="brand">CBMS</a>
-    <p>HỆ THỐNG QUẢN LÝ RÈM CỬA</p>
-    <div class="brand-message">
-      <h2>Đơn hàng · Nhân viên<br />Vật tư · Kho · Hóa đơn</h2>
-      <p>Mỗi công việc rõ ràng, dễ theo dõi.</p>
-    </div>
+    <a routerLink="/" class="brand-lockup">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>CBMS</span>
+    </a>
+    <p>Hệ thống quản lý cửa hàng rèm</p>
   </aside>
   <main class="auth-form">
     <form class="card" [formGroup]="form" (ngSubmit)="submit()">
-      <h1>Đăng nhập hệ thống</h1>
+      <h1>Đăng nhập</h1>
       <p class="muted">Dành cho chủ cửa hàng và nhân viên</p>
       <div class="field">
         <label for="login-phone">Số điện thoại <span aria-hidden="true">*</span></label
@@ -21,7 +20,9 @@
           formControlName="phone"
           maxlength="10"
           [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid"
-          aria-describedby="login-phone-error"
+          [attr.aria-describedby]="
+            form.controls.phone.touched && form.controls.phone.invalid ? 'login-phone-error' : null
+          "
         />
         @if (form.controls.phone.touched && form.controls.phone.invalid) {
           <small id="login-phone-error" class="field-error"
@@ -38,11 +39,15 @@
             formControlName="password"
             autocomplete="current-password"
             [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
-            aria-describedby="login-password-error"
+            [attr.aria-describedby]="
+              form.controls.password.touched && form.controls.password.invalid
+                ? 'login-password-error'
+                : null
+            "
           /><button
             class="secondary"
             type="button"
-            [attr.aria-pressed]="visible()"
+            [attr.aria-label]="visible() ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
             (click)="visible.set(!visible())"
           >
             {{ visible() ? 'Ẩn' : 'Hiện' }}
@@ -59,7 +64,7 @@
       }
       <button class="login-submit" type="submit" [disabled]="busy()">
         {{ busy() ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button
-      ><a routerLink="/tracking">Tra cứu đơn hàng dành cho khách hàng</a>
+      ><a routerLink="/tracking">Về trang tra cứu đơn hàng</a>
     </form>
   </main>
 </div>
