@@ -1,14 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { map } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { API_BASE_URL } from '../api-base-url';
 import { ApiResponse } from '../models/api-response.model';
 
 /** A thin envelope adapter; endpoints and business types remain in feature services. */
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
   private readonly http = inject(HttpClient);
-  private readonly base = environment.apiBaseUrl;
+  private readonly base = inject(API_BASE_URL);
   get<T>(path: string, filters: Record<string, string | number | undefined> = {}) {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(filters))

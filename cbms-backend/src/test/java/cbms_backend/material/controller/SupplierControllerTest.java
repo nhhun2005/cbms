@@ -384,4 +384,19 @@ class SupplierControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Cannot delete supplier because it is referenced in stock movements"));
     }
+
+    @Test
+    void rejectsInvalidEmailOnCreateAndUpdate() throws Exception {
+        for (String contact : java.util.List.of("abc@x..com", "a..b@example.com", ".a@example.com",
+                "a@-example.com", "a@example-.com", "a".repeat(65) + "@example.com")) {
+            String body = """
+                    {"name":"CBMS","contact":"%s"}
+                    """.formatted(contact);
+            mockMvc.perform(post("/api/v1/suppliers").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/v1/suppliers/{id}", UUID.randomUUID())
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
 }

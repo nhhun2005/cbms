@@ -1,3 +1,4 @@
+import { STAFF_ONLY } from '../core/staff-only';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -58,7 +59,9 @@ import { errorMessage } from '../core/error-message';
           <span class="workspace-label">{{
             employee() ? 'Không gian nhân viên' : 'Quản lý cửa hàng'
           }}</span>
-          <a routerLink="/tracking">Trang khách hàng</a>
+          @if (!staffOnly) {
+            <a routerLink="/tracking">Trang khách hàng</a>
+          }
           <details
             #mobileMenu
             class="mobile-menu"
@@ -80,6 +83,7 @@ import { errorMessage } from '../core/error-message';
   styleUrl: './workspace.layout.css',
 })
 export class WorkspaceLayout {
+  readonly staffOnly = inject(STAFF_ONLY);
   readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly preview = inject(PreviewState);

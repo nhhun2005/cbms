@@ -1,3 +1,4 @@
+import { STAFF_ONLY } from '../../core/staff-only';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -12,6 +13,7 @@ import { safeReturnUrl } from './auth.guards';
   styleUrl: './login.page.css',
 })
 export class LoginPage {
+  readonly staffOnly = inject(STAFF_ONLY);
   readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

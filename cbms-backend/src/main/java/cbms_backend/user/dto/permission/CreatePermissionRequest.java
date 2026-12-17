@@ -8,4 +8,7 @@ public record CreatePermissionRequest(
         @Size(min = 2, max = 100, message = "Permission name must contain 02-100 characters")
         String name
 ) {
+    public CreatePermissionRequest {
+        name = name == null ? null : name.strip();
+    }
 }

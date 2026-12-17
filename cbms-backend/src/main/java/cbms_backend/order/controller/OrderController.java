@@ -3,6 +3,8 @@ package cbms_backend.order.controller;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.auth.service.StaffAccess;
 import cbms_backend.order.dto.create_order.CreateOrderRequest;
+import cbms_backend.order.dto.get_order.OrderDashboard;
+import cbms_backend.order.dto.get_order.OrderListPage;
 import cbms_backend.order.dto.get_order.OrderResponse;
 import cbms_backend.order.dto.update_order.UpdateOrderAddressRequest;
 import cbms_backend.order.dto.update_order.UpdateOrderStatusRequest;
@@ -52,6 +54,25 @@ public class OrderController {
         return ResponseEntity.ok(staff.managesOrders()
                 ? orderService.getAllOrders(status, customerId, userId)
                 : orderService.getAssignedOrders(status, customerId, staff));
+    }
+
+    @GetMapping("/page")
+    public ResponseEntity<ApiResponse<OrderListPage>> getOrderPage(
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) UUID customerId,
+            @RequestParam(required = false) UUID userId,
+            @RequestParam(defaultValue = "") String query,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "15") int size,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(orderService.getOrderPage(status, customerId, userId, query,
+                page, size, StaffAccess.require(authentication)));
+    }
+
+    @GetMapping("/dashboard")
+    public ResponseEntity<ApiResponse<OrderDashboard>> getDashboard(Authentication authentication) {
+        return ResponseEntity.ok(orderService.getDashboard(StaffAccess.require(authentication)));
     }
 
     @PatchMapping("/{id}/status")

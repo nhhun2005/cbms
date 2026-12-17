@@ -2,11 +2,11 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, defer, switchMap, throwError, timeout } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { API_BASE_URL } from '../api-base-url';
 import { SessionService } from '../../features/auth/session.service';
 
 export const apiInterceptor: HttpInterceptorFn = (request, next) => {
-  const base = environment.apiBaseUrl.replace(/\/$/, '');
+  const base = inject(API_BASE_URL).replace(/\/$/, '');
   if (!(request.url === base || request.url.startsWith(`${base}/`))) return next(request);
   const session = inject(SessionService);
   const router = inject(Router);

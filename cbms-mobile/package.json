@@ -6,7 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "android": "npm run build && cap sync android",
+    "android:connect": "adb reverse tcp:8080 tcp:8080"
   },
   "private": true,
   "packageManager": "npm@12.0.2",
@@ -21,6 +23,7 @@
     "@capacitor/cli": "^8.5.2",
     "@capacitor/core": "^8.5.2",
     "@capacitor/ios": "^8.5.2",
+    "@cbms/ui": "file:../cbms-web/src",
     "@ionic/angular": "^9.0.5",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

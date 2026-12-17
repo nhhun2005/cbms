@@ -23,7 +23,9 @@ import { OrderApi } from '../orders/order.api';
         ><select id="assignment-filter" [formControl]="userId" (change)="load()">
           <option value="">Tất cả nhân viên</option>
           @for (u of users(); track u.id) {
-            <option [value]="u.id">{{ u.name }}</option>
+            <option [value]="u.id">
+              {{ u.name }}{{ u.status === 'INACTIVE' ? ' (đã nghỉ)' : '' }}
+            </option>
           }
         </select>
       </div>
@@ -36,7 +38,7 @@ import { OrderApi } from '../orders/order.api';
       @if (loading()) {
         <p role="status">Đang tải phân công…</p>
       } @else if (!error()) {
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0">
           <table>
             <thead>
               <tr>
@@ -84,7 +86,7 @@ export class AssignmentsPage implements OnInit {
   private readonly api = inject(OrderApi);
   private readonly staffApi = inject(EmployeeApi);
   private readonly session = inject(SessionService);
-  readonly users = signal<Pick<User, 'id' | 'name'>[]>([]);
+  readonly users = signal<(Pick<User, 'id' | 'name'> & Partial<Pick<User, 'status'>>)[]>([]);
   readonly rows = signal<{ order: Order; assignment: Assignment }[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
@@ -99,7 +101,7 @@ export class AssignmentsPage implements OnInit {
       const canReadStaff = this.session.has('READ_EMPLOYEES');
       const [orders, users] = await Promise.all([
         firstValueFrom(this.api.list({ userId: canReadStaff ? this.userId.value : undefined })),
-        canReadStaff ? firstValueFrom(this.staffApi.assignable()) : Promise.resolve([]),
+        canReadStaff ? firstValueFrom(this.staffApi.historyOptions()) : Promise.resolve([]),
       ]);
       this.users.set(
         canReadStaff

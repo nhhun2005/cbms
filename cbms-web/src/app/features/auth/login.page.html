@@ -64,7 +64,12 @@
       }
       <button class="login-submit" type="submit" [disabled]="busy()">
         {{ busy() ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button
-      ><a routerLink="/tracking">Về trang tra cứu đơn hàng</a>
+      >
+      @if (staffOnly) {
+        <a routerLink="/invitation">Đăng ký bằng liên kết mời</a>
+      } @else {
+        <a routerLink="/tracking">Về trang tra cứu đơn hàng</a>
+      }
     </form>
   </main>
 </div>

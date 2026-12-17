@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiResponse } from '../models/api-response.model';
 import { VerifyInvitationResponse, AcceptInvitationRequest } from '../models/invitation.model';
-import { environment } from '../../../environments/environment';
+import { API_BASE_URL } from '../api-base-url';
 import { User } from '../models/domain.models';
 
 @Injectable({
@@ -11,7 +11,7 @@ import { User } from '../models/domain.models';
 })
 export class InvitationService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiBaseUrl}/invitations`;
+  private readonly baseUrl = `${inject(API_BASE_URL)}/invitations`;
 
   verifyToken(token: string): Observable<ApiResponse<VerifyInvitationResponse>> {
     const params = new HttpParams().set('token', token);

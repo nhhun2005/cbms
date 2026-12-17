@@ -1,59 +1,27 @@
-# CbmsMobile
+# CBMS Android
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.0.
+Ứng dụng dành cho nhân viên dùng chung màn hình, phân quyền và API với web qua gói nội bộ `@cbms/ui`. Giữ `cbms-web` và `cbms-mobile` trong cùng thư mục dự án. APK đóng gói sẵn giao diện, không cần chạy máy chủ Angular. Chỉ Spring Boot kết nối Supabase.
 
-## Development server
+## Chạy cục bộ
 
-To start a local development server, run:
+Dùng Node.js 24, npm, JDK 21, Android SDK 36 và ADB. Khởi động backend cục bộ ở cổng 8080 với cấu hình cơ sở dữ liệu của backend. Điện thoại cần bật gỡ lỗi USB và tin cậy máy tính. Có thể dùng máy ảo Android thay cho điện thoại.
 
-```bash
-ng serve
+Từ `cbms-mobile` chạy các lệnh sau trong cùng môi trường có ADB kết nối thiết bị.
+
+```sh
+npm ci
+npm run android
+npm run android:connect
+cd android
+./gradlew installDebug
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Trên Windows dùng `gradlew.bat installDebug`. Chạy lại `npm run android:connect` sau khi kết nối lại thiết bị. Nếu chạy backend trong WSL và ADB trên Windows, kiểm tra Windows truy cập được `http://localhost:8080/api/v1/auth/csrf`.
 
-## Code scaffolding
+WebView phục vụ nội dung trong APK tại `http://localhost:4200`. ADB chuyển tiếp cổng 8080 từ thiết bị tới Spring Boot trên máy phát triển. Android chỉ cho phép HTTP không mã hóa tới `localhost`. Giữ cookie HttpOnly và SameSite=Lax, dùng cấu hình cookie cục bộ mặc định cho HTTP. Khi dùng xong, chạy `adb reverse --remove tcp:8080` để đóng chuyển tiếp.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Nhân viên mới chọn **Đăng ký bằng liên kết mời** và dán liên kết do chủ tiệm cấp. Ứng dụng chỉ trích mã để gửi tới backend cục bộ.
 
-```bash
-ng generate component component-name
-```
+## Kiểm thử
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Chạy `npm test -- --watch=false` trong `cbms-mobile` và `cbms-web`. Sau khi đồng bộ APK bằng `npm run android`, chạy `./gradlew connectedDebugAndroidTest` trong `cbms-mobile/android` với thiết bị đã kết nối.

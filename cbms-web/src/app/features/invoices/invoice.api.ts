@@ -13,6 +13,9 @@ export class InvoiceApi {
   requests(page = 0, size = 20) {
     return this.api.get<Page<InvoiceRequest>>('/invoice-requests', { page, size });
   }
+  pendingRequestCount() {
+    return this.api.get<number>('/invoice-requests/pending-count');
+  }
   create(orderId: string, discount: number) {
     return this.api.post<Invoice>('/invoices', { orderId, discount });
   }

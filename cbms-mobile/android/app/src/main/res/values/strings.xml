@@ -1,7 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">cbms-mobile</string>
-    <string name="title_activity_main">cbms-mobile</string>
+    <string name="app_name">CBMS</string>
+    <string name="title_activity_main">CBMS</string>
     <string name="package_name">vn.id.nhhun2005</string>
     <string name="custom_url_scheme">vn.id.nhhun2005</string>
+    <string name="webview_interrupted">Màn hình đã dừng</string>
+    <string name="webview_retry_message">Mở lại ứng dụng và kiểm tra dữ liệu đã lưu trước khi gửi lại thao tác.</string>
+    <string name="webview_retry">Mở lại</string>
+    <string name="webview_close">Đóng</string>
 </resources>

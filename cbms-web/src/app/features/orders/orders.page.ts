@@ -1,13 +1,13 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { SessionService } from '../auth/session.service';
-import { OrderApi } from './order.api';
+import { OrderApi, OrderListItem } from './order.api';
 import { EmployeeApi } from '../employees/employee.api';
 import { CustomerApi } from '../customers/customer.api';
-import { Customer, Order, User } from '../../core/models/domain.models';
+import { Customer, User } from '../../core/models/domain.models';
 import { errorMessage } from '../../core/error-message';
 import { StatusBadgeComponent, statusLabels } from '../../shared/status-badge.component';
 
@@ -21,7 +21,7 @@ export class OrdersPage implements OnInit {
   private readonly api = inject(OrderApi);
   private readonly customerApi = inject(CustomerApi);
   private readonly staffApi = inject(EmployeeApi);
-  readonly orders = signal<Order[]>([]);
+  readonly orders = signal<OrderListItem[]>([]);
   readonly customers = signal<Customer[]>([]);
   readonly users = signal<User[]>([]);
   readonly loading = signal(false);
@@ -29,7 +29,8 @@ export class OrdersPage implements OnInit {
   readonly filterError = signal('');
   readonly filtersLoading = signal(false);
   readonly page = signal(0);
-  readonly query = signal('');
+  readonly totalElements = signal(0);
+  readonly totalPages = signal(0);
   readonly session = inject(SessionService);
   readonly statuses = Object.entries(statusLabels);
   readonly form = new FormGroup({
@@ -38,19 +39,7 @@ export class OrdersPage implements OnInit {
     customerId: new FormControl('', { nonNullable: true }),
     userId: new FormControl('', { nonNullable: true }),
   });
-  readonly filtered = computed(() => {
-    const q = this.query().toLocaleLowerCase('vi');
-    return this.orders().filter(
-      (o) =>
-        !q ||
-        [o.id, o.customer?.name, o.customer?.phone].some((v) =>
-          v?.toLocaleLowerCase('vi').includes(q),
-        ),
-    );
-  });
-  readonly visible = computed(() =>
-    this.filtered().slice(this.page() * 15, (this.page() + 1) * 15),
-  );
+  private appliedFilters = this.form.getRawValue();
   ngOnInit(): void {
     void this.load();
     void this.loadFilters();
@@ -65,7 +54,7 @@ export class OrdersPage implements OnInit {
           ? firstValueFrom(this.customerApi.list())
           : Promise.resolve([]),
         this.session.has('READ_EMPLOYEES')
-          ? firstValueFrom(this.staffApi.assignable())
+          ? firstValueFrom(this.staffApi.historyOptions())
           : Promise.resolve([]),
       ]);
       if (customers.status === 'fulfilled') this.customers.set(customers.value);
@@ -84,19 +73,27 @@ export class OrdersPage implements OnInit {
     void this.load();
   }
 
-  async load(): Promise<void> {
+  load(): void {
+    if (this.loading()) return;
+    const filters = this.form.getRawValue();
+    this.appliedFilters = { ...filters, query: filters.query.trim() };
+    void this.loadPage(0);
+  }
+
+  async loadPage(page: number): Promise<void> {
     if (this.loading()) return;
     this.loading.set(true);
     this.error.set('');
-    this.page.set(0);
-    this.query.set(this.form.controls.query.value.trim());
+    this.page.set(page);
     try {
-      const f = this.form.getRawValue();
-      this.orders.set(
-        await firstValueFrom(
-          this.api.list({ status: f.status, customerId: f.customerId, userId: f.userId }),
-        ),
-      );
+      let result = await firstValueFrom(this.api.page(page, this.appliedFilters));
+      if (page > 0 && !result.content.length) {
+        result = await firstValueFrom(this.api.page(Math.max(0, result.totalPages - 1), this.appliedFilters));
+      }
+      this.orders.set(result.content);
+      this.page.set(result.number);
+      this.totalElements.set(result.totalElements);
+      this.totalPages.set(result.totalPages);
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {

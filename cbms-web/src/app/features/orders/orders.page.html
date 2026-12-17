@@ -57,7 +57,7 @@
                 <select id="order-user" formControlName="userId">
                   <option value="">Tất cả nhân viên</option>
                   @for (u of users(); track u.id) {
-                    <option [value]="u.id">{{ u.name }}</option>
+                    <option [value]="u.id">{{ u.name }}{{ u.status === 'INACTIVE' ? ' (đã nghỉ)' : '' }}</option>
                   }
                 </select>
               </div>
@@ -90,14 +90,14 @@
   } @else if (error()) {
     <div class="result-message">
       <p class="notice error" role="alert">{{ error() }}</p>
-      <button type="button" class="secondary" (click)="load()">Thử lại</button>
+      <button type="button" class="secondary" (click)="loadPage(page())">Thử lại</button>
     </div>
-  } @else if (!filtered().length) {
+  } @else if (!orders().length) {
     <p class="empty" role="status">
       Không tìm thấy đơn hàng phù hợp. Hãy thử từ khóa hoặc bộ lọc khác.
     </p>
   } @else {
-    <p class="result-count" role="status">{{ filtered().length }} đơn hàng</p>
+    <p class="result-count" role="status">{{ totalElements() }} đơn hàng</p>
     <div class="table-wrap desktop-register">
       <table aria-label="Đơn hàng">
         <thead>
@@ -110,14 +110,14 @@
           </tr>
         </thead>
         <tbody>
-          @for (o of visible(); track o.id) {
+          @for (o of orders(); track o.id) {
             <tr>
               <td>
                 <code [title]="o.id">{{ o.id.slice(0, 8) }}</code>
               </td>
               <td>
-                <strong>{{ o.customer?.name ?? 'Chưa có thông tin' }}</strong>
-                <div class="muted">{{ o.customer?.phone }}</div>
+                <strong>{{ o.customerName || 'Chưa có thông tin' }}</strong>
+                <div class="muted">{{ o.customerPhone }}</div>
               </td>
               <td>{{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</td>
               <td><app-status-badge [status]="o.status" /></td>
@@ -135,15 +135,15 @@
       </table>
     </div>
     <ul class="mobile-register" aria-label="Đơn hàng">
-      @for (o of visible(); track o.id) {
+      @for (o of orders(); track o.id) {
         <li>
-          <strong>{{ o.customer?.name ?? 'Chưa có thông tin' }}</strong>
+          <strong>{{ o.customerName || 'Chưa có thông tin' }}</strong>
           <app-status-badge [status]="o.status" />
           <div class="muted">
             <code [title]="o.id">{{ o.id.slice(0, 8) }}</code> ·
             {{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}
-            @if (o.customer?.phone) {
-              <div>{{ o.customer?.phone }}</div>
+            @if (o.customerPhone) {
+              <div>{{ o.customerPhone }}</div>
             }
           </div>
           <a
@@ -155,16 +155,16 @@
         </li>
       }
     </ul>
-    @if (filtered().length > 15) {
+    @if (totalPages() > 1) {
       <nav class="pagination" aria-label="Trang kết quả">
-        <button class="secondary" [disabled]="page() === 0" (click)="page.set(page() - 1)">
+        <button class="secondary" [disabled]="page() === 0" (click)="loadPage(page() - 1)">
           Trước
         </button>
-        <span>Trang {{ page() + 1 }} · {{ filtered().length }} đơn</span>
+        <span>Trang {{ page() + 1 }}/{{ totalPages() }} · {{ totalElements() }} đơn</span>
         <button
           class="secondary"
-          [disabled]="(page() + 1) * 15 >= filtered().length"
-          (click)="page.set(page() + 1)"
+          [disabled]="page() + 1 >= totalPages()"
+          (click)="loadPage(page() + 1)"
         >
           Sau
         </button>

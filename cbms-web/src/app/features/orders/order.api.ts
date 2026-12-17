@@ -9,11 +9,46 @@ import {
   OrderInput,
   OrderStatus,
 } from '../../core/models/domain.models';
+
+export interface OrderListItem {
+  id: string;
+  customerName: string;
+  customerPhone: string | null;
+  status: OrderStatus;
+  createdAt: string;
+}
+
+interface OrderListPage {
+  content: OrderListItem[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+}
+
+export interface OrderDashboard {
+  stages: { status: OrderStatus; total: number }[];
+  ongoing: Omit<OrderListItem, 'customerPhone'>[];
+  monthly: number;
+  completed: number;
+}
+
+interface OrderFilters {
+  status?: string;
+  customerId?: string;
+  userId?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OrderApi {
   private readonly api = inject(ApiClient);
-  list(filters: { status?: string; customerId?: string; userId?: string } = {}) {
-    return this.api.get<Order[]>('/orders', filters);
+  list(filters: OrderFilters = {}) {
+    return this.api.get<Order[]>('/orders', { ...filters });
+  }
+  page(page: number, filters: OrderFilters & { query: string }) {
+    return this.api.get<OrderListPage>('/orders/page', { ...filters, page, size: 15 });
+  }
+  dashboard() {
+    return this.api.get<OrderDashboard>('/orders/dashboard');
   }
   get(id: string) {
     return this.api.get<Order>(`/orders/${id}`);

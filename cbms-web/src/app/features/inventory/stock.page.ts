@@ -35,6 +35,10 @@ export class StockPage implements OnInit {
   private detailTrigger: HTMLElement | null = null;
   readonly materials = signal<Material[]>([]);
   readonly suppliers = signal<Supplier[]>([]);
+  private readonly historicalSuppliers = signal<Pick<Supplier, 'id' | 'name'>[]>([]);
+  readonly historySuppliers = computed(() =>
+    this.canSeeSuppliers() ? this.suppliers() : this.historicalSuppliers(),
+  );
   readonly orders = signal<Order[]>([]);
   readonly movements = signal<Movement[]>([]);
   readonly selectedMovement = signal<Movement | null>(null);
@@ -75,13 +79,21 @@ export class StockPage implements OnInit {
     orderId: new FormControl('', { nonNullable: true }),
     quantity: new FormControl<number | null>(null, [Validators.required, positiveNumber]),
   });
-  readonly filters = new FormGroup({
-    type: new FormControl('', { nonNullable: true }),
-    materialId: new FormControl('', { nonNullable: true }),
-    supplierId: new FormControl('', { nonNullable: true }),
-    from: new FormControl('', { nonNullable: true }),
-    to: new FormControl('', { nonNullable: true }),
-  });
+  readonly filters = new FormGroup(
+    {
+      type: new FormControl('', { nonNullable: true }),
+      materialId: new FormControl('', { nonNullable: true }),
+      supplierId: new FormControl('', { nonNullable: true }),
+      from: new FormControl('', { nonNullable: true }),
+      to: new FormControl('', { nonNullable: true }),
+    },
+    {
+      validators: (group) => {
+        const { from, to } = group.value;
+        return from && to && from > to ? { dateRange: true } : null;
+      },
+    },
+  );
   ngOnInit(): void {
     if (!this.canReceive()) this.mode.set('OUT');
     void this.load();
@@ -111,23 +123,35 @@ export class StockPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     const f = this.filters.getRawValue();
-    if (f.from && f.to && f.from > f.to) {
-      this.error.set('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.');
+    if (this.filters.invalid) {
       this.loading.set(false);
       return;
     }
     try {
-      this.movements.set(
-        await firstValueFrom(
-          this.api.history({
-            type: f.type,
-            materialId: f.materialId,
-            supplierId: f.supplierId,
-            from: f.from ? new Date(`${f.from}T00:00:00+07:00`).toISOString() : undefined,
-            to: f.to ? `${f.to}T23:59:59.999999+07:00` : undefined,
-          }),
-        ),
+      const movements = await firstValueFrom(
+        this.api.history({
+          type: f.type,
+          materialId: f.materialId,
+          supplierId: f.supplierId,
+          from: f.from ? new Date(`${f.from}T00:00:00+07:00`).toISOString() : undefined,
+          to: f.to ? `${f.to}T23:59:59.999999+07:00` : undefined,
+        }),
       );
+      this.movements.set(movements);
+      // Keep all choices when narrowing the history. No supplier directory access is needed.
+      if (!this.canSeeSuppliers() && !Object.values(f).some(Boolean)) {
+        const names = new Map<string, string>();
+        for (const movement of movements) {
+          if (movement.supplierId && movement.supplierName) {
+            names.set(movement.supplierId, movement.supplierName);
+          }
+        }
+        this.historicalSuppliers.set(
+          Array.from(names, ([id, name]) => ({ id, name })).sort((a, b) =>
+            a.name.localeCompare(b.name, 'vi'),
+          ),
+        );
+      }
       this.page.set(0);
     } catch (e) {
       this.error.set(errorMessage(e));

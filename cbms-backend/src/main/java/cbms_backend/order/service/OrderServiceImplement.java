@@ -15,6 +15,8 @@ import cbms_backend.material.entity.StockMovement;
 import cbms_backend.material.entity.StockMovementType;
 import cbms_backend.order.dto.create_order.CreateOrderRequest;
 import cbms_backend.order.dto.create_order.CurtainItemRequest;
+import cbms_backend.order.dto.get_order.OrderDashboard;
+import cbms_backend.order.dto.get_order.OrderListPage;
 import cbms_backend.order.dto.get_order.OrderResponse;
 import cbms_backend.order.dto.update_order.UpdateOrderAddressRequest;
 import cbms_backend.order.dto.update_order.UpdateOrderStatusRequest;
@@ -28,11 +30,14 @@ import cbms_backend.user.entity.User;
 import cbms_backend.user.entity.UserStatus;
 import cbms_backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -40,6 +45,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImplement implements OrderService {
+
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final OrderRepository orderRepository;
     private final CustomerInformationRepository customerRepository;
@@ -129,6 +136,37 @@ public class OrderServiceImplement implements OrderService {
         if (roles.isEmpty()) return ApiResponse.success(List.of());
         return ApiResponse.success(orderRepository.findAssignedOrders(staff.id(), roles, status, customerId).stream()
                 .map(order -> OrderResponse.forWorker(order, staff)).toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<OrderListPage> getOrderPage(OrderStatus status, UUID customerId, UUID userId, String query,
+            int page, int size, StaffAccess staff) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException("Page must be nonnegative and size must be between 1 and 100");
+        }
+        var roles = staff.workRoles();
+        var result = orderRepository.findListPage(status, customerId, userId, query.strip(),
+                staff.managesOrders(), roles.contains(AssignmentRole.INSTALLER), staff.id(), roles,
+                PageRequest.of(page, size));
+        return ApiResponse.success(new OrderListPage(result.getContent(), result.getTotalElements(),
+                result.getTotalPages(), result.getNumber()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApiResponse<OrderDashboard> getDashboard(StaffAccess staff) {
+        var month = YearMonth.now(SHOP_ZONE);
+        var start = month.atDay(1).atStartOfDay(SHOP_ZONE).toInstant();
+        var end = month.plusMonths(1).atDay(1).atStartOfDay(SHOP_ZONE).toInstant();
+        var roles = staff.workRoles();
+        boolean manager = staff.managesOrders();
+        var stages = orderRepository.countByStatusForDashboard(manager, staff.id(), roles, start, end);
+        var ongoing = orderRepository.findDashboardQueue(manager, staff.id(), roles, PageRequest.of(0, 5));
+        long monthly = stages.stream().mapToLong(OrderDashboard.StatusCount::monthly).sum();
+        long completed = stages.stream().filter(stage -> stage.status() == OrderStatus.COMPLETED)
+                .mapToLong(OrderDashboard.StatusCount::monthly).sum();
+        return ApiResponse.success(new OrderDashboard(stages, ongoing, monthly, completed));
     }
 
     @Override

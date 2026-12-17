@@ -162,5 +162,14 @@ class RoleControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Cannot delete role because it is currently assigned to one or more users"));
     }
-}
 
+    @Test
+    void rejectsSingleCharacterNameAfterTrimming() throws Exception {
+        mockMvc.perform(post("/api/v1/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":" A "}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+}

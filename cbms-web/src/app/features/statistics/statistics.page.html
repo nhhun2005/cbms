@@ -26,7 +26,7 @@
   <section class="card">
     <h2>Doanh thu năm {{ year() }}</h2>
     <p class="metric">{{ total() | currency: 'VND' : 'symbol' : '1.0-0' }}</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0">
       <table>
         <thead>
           <tr>
@@ -66,7 +66,7 @@
         </select>
       </div>
     </div>
-    <div class="table-wrap" style="margin-top: 24px">
+    <div class="table-wrap" tabindex="0" style="margin-top: 24px">
       <table>
         <thead>
           <tr>

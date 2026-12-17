@@ -8,6 +8,9 @@ import { errorMessage } from '../../core/error-message';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { nonBlank } from '../../shared/validators';
 
+// Keep the same dot-separated local part and DNS labels as Supplier.CONTACT_PATTERN.
+const supplierContact = /^(?:0[0-9]{9}|(?=[^@]{1,64}@)[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63})$/;
+
 @Component({
   selector: 'app-suppliers-page',
   imports: [ReactiveFormsModule],
@@ -62,7 +65,7 @@ import { nonBlank } from '../../shared/validators';
       @if (loading()) {
         <p role="status">Đang tải nhà cung cấp…</p>
       } @else if (!error()) {
-        <div class="table-wrap" style="margin-top:24px">
+        <div class="table-wrap" tabindex="0" style="margin-top:24px">
           <table>
             <thead>
               <tr>
@@ -154,7 +157,7 @@ export class SuppliersPage implements OnInit {
       validators: [
         Validators.required,
         Validators.maxLength(100),
-        Validators.pattern(/^([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|0[0-9]{9})$/),
+        Validators.pattern(supplierContact),
       ],
     }),
   });

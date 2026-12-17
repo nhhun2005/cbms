@@ -124,5 +124,14 @@ class PermissionControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Cannot delete permission because it is currently assigned to one or more roles"));
     }
-}
 
+    @Test
+    void rejectsSingleCharacterNameAfterTrimming() throws Exception {
+        mockMvc.perform(post("/api/v1/permissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":" A "}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+}

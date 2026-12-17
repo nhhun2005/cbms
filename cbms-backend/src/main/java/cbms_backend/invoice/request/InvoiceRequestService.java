@@ -66,4 +66,9 @@ public class InvoiceRequestService {
                         : InvoiceRequestResponse.Status.NOT_REQUESTED,
                 invoice == null ? null : invoice.getId());
     }
+
+    @Transactional(readOnly = true)
+    public ApiResponse<Long> countPending() {
+        return ApiResponse.success(requestRepository.countPending());
+    }
 }

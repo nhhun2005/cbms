@@ -32,4 +32,9 @@ public class InvoiceRequestController {
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(page, size));
     }
+
+    @GetMapping("/api/v1/invoice-requests/pending-count")
+    public ResponseEntity<ApiResponse<Long>> countPending() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.countPending());
+    }
 }

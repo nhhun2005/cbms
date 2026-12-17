@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
@@ -111,6 +113,59 @@ class SrsWebWorkflowsTest {
         entityManager.clear();
         mvc.perform(get(BASE + "/materials").session(sewer.session())).andExpect(status().isForbidden());
         mvc.perform(head(BASE + "/materials").session(sewer.session())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void orderPageAndDashboardRespectStaffScopeAndReturnSummaries() throws Exception {
+        var owner = staff("Chủ tiệm");
+        var sewer = staff("Thợ may");
+        var installer = staff("Thợ lắp đặt");
+        var customer = customer();
+        var month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        String monthStart = month + "-01 00:00:00+07";
+        var oldest = order(customer, "ORDERED", "2000-01-01 00:00:00+07");
+        var completed = order(customer, "COMPLETED", monthStart);
+        var canceled = order(customer, "CANCELED", monthStart);
+        assign(oldest, sewer.id(), "SEWER");
+        assign(oldest, installer.id(), "INSTALLER");
+        assign(completed, installer.id(), "INSTALLER");
+        jdbc.sql("insert into invoice_requests(order_id) values (:first), (:second)")
+                .param("first", completed).param("second", canceled).update();
+        jdbc.sql("""
+                insert into invoices(order_id, customer_id, subtotal, tax_rate, total)
+                values (:order, :customer, 1, 0, 1)
+                """).param("order", completed).param("customer", customer.id()).update();
+
+        mvc.perform(get(BASE + "/orders/page").session(owner.session())
+                        .param("customerId", customer.id().toString()).param("size", "1").param("page", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3))
+                .andExpect(jsonPath("$.data.content[0].id").value(oldest.toString()))
+                .andExpect(jsonPath("$.data.content[0].customerPhone").value(customer.phone()))
+                .andExpect(jsonPath("$.data.content[0].assignments").doesNotExist());
+        mvc.perform(get(BASE + "/orders/page").session(sewer.session()).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(oldest.toString()))
+                .andExpect(jsonPath("$.data.content[0].customerPhone").isEmpty());
+        mvc.perform(get(BASE + "/orders/page").session(sewer.session()).param("query", customer.phone()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(get(BASE + "/orders/page").session(installer.session())
+                        .param("query", customer.phone()).param("status", "COMPLETED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(completed.toString()));
+        mvc.perform(get(BASE + "/orders/page").session(owner.session()).param("size", "101"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(BASE + "/orders/dashboard").session(installer.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stages.length()").value(2))
+                .andExpect(jsonPath("$.data.ongoing.length()").value(1))
+                .andExpect(jsonPath("$.data.ongoing[0].id").value(oldest.toString()))
+                .andExpect(jsonPath("$.data.monthly").value(1))
+                .andExpect(jsonPath("$.data.completed").value(1));
+        mvc.perform(get(BASE + "/invoice-requests/pending-count").session(owner.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(1));
+        mvc.perform(get(BASE + "/invoice-requests/pending-count").session(sewer.session()))
+                .andExpect(status().isForbidden());
     }
 
     @Test

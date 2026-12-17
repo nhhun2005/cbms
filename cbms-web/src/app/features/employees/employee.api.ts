@@ -1,9 +1,15 @@
 import { Injectable, inject } from '@angular/core';
+import { SessionService } from '../auth/session.service';
 import { ApiClient } from '../../core/api/api-client';
 import { Invitation, Permission, Role, User } from '../../core/models/domain.models';
 @Injectable({ providedIn: 'root' })
 export class EmployeeApi {
   private readonly api = inject(ApiClient);
+  private readonly session = inject(SessionService);
+
+  historyOptions() {
+    return this.session.can('employees') ? this.list() : this.assignable();
+  }
   list() {
     return this.api.get<User[]>('/users');
   }

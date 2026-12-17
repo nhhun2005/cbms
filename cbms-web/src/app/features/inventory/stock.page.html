@@ -91,12 +91,12 @@
         }
       </select>
     </div>
-    @if (canSeeSuppliers()) {
+    @if (canSeeSuppliers() || historySuppliers().length) {
       <div class="field">
         <label for="history-supplier">Nhà cung cấp</label
         ><select id="history-supplier" formControlName="supplierId">
           <option value="">Tất cả nhà cung cấp</option>
-          @for (s of suppliers(); track s.id) {
+          @for (s of historySuppliers(); track s.id) {
             <option [value]="s.id">{{ s.name }}</option>
           }
         </select>
@@ -111,16 +111,34 @@
         <option value="ADJUSTMENT">Sửa sai tồn</option>
       </select>
     </div>
+    @let invalidDates = filters.hasError('dateRange');
     <div class="form-grid">
       <div class="field">
         <label for="history-from">Từ ngày</label
-        ><input id="history-from" type="date" formControlName="from" />
+        ><input
+          id="history-from"
+          type="date"
+          formControlName="from"
+          [attr.aria-invalid]="invalidDates"
+          [attr.aria-describedby]="invalidDates ? 'history-date-error' : null"
+        />
       </div>
       <div class="field">
         <label for="history-to">Đến ngày</label
-        ><input id="history-to" type="date" formControlName="to" />
+        ><input
+          id="history-to"
+          type="date"
+          formControlName="to"
+          [attr.aria-invalid]="invalidDates"
+          [attr.aria-describedby]="invalidDates ? 'history-date-error' : null"
+        />
       </div>
     </div>
+    @if (invalidDates) {
+      <small class="field-error" id="history-date-error" role="alert">
+        Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.
+      </small>
+    }
   </div>
   <button type="submit" class="secondary" style="margin-top: 20px" [disabled]="loading() || busy()">
     Lọc giao dịch
@@ -131,7 +149,7 @@
   @if (loading()) {
     <p role="status">Đang tải lịch sử…</p>
   } @else if (!error()) {
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0">
       <table>
         <thead>
           <tr>

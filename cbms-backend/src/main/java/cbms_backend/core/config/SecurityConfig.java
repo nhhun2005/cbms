@@ -100,7 +100,8 @@ public class SecurityConfig {
                         .requestMatchers(group("/materials"), group("/stock-movements")).access(permission("WRITE_INVENTORY", MANAGER))
                         .requestMatchers(read("/suppliers")).access(permission("READ_SUPPLIERS", MANAGER))
                         .requestMatchers(group("/suppliers")).access(permission("WRITE_SUPPLIERS", MANAGER))
-                        .requestMatchers(read("/invoices"), readAt("/invoice-requests"))
+                        .requestMatchers(read("/invoices"), readAt("/invoice-requests"),
+                                readAt("/invoice-requests/pending-count"))
                                 .access(permission("READ_INVOICES", MANAGER))
                         .requestMatchers(group("/invoices")).access(permission("WRITE_INVOICES", MANAGER))
                         .requestMatchers(readAt("/users/assignable")).access(permission("READ_EMPLOYEES", MANAGER))

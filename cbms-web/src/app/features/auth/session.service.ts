@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { API_BASE_URL } from '../../core/api-base-url';
 import { ApiResponse } from '../../core/models/api-response.model';
 import { canAccess, landingPage, staffKinds, WorkspaceArea } from './access-policy';
 
@@ -21,7 +21,7 @@ interface CsrfToken {
 @Injectable({ providedIn: 'root' })
 export class SessionService {
   private readonly http = inject(HttpClient);
-  private readonly base = `${environment.apiBaseUrl}/auth`;
+  private readonly base = `${inject(API_BASE_URL)}/auth`;
   readonly user = signal<SessionUser | null>(null);
   readonly ready = signal(false);
   readonly authenticated = computed(() => this.user()?.status === 'WORKING');

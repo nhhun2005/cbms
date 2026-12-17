@@ -1,5 +1,6 @@
 package cbms_backend.material.dto.update_supplier;
 
+import cbms_backend.material.entity.Supplier;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -12,7 +13,7 @@ public record UpdateSupplierRequest(
         @NotBlank(message = "Contact must not be blank")
         @Size(max = 100, message = "Contact must not exceed 100 characters")
         @Pattern(
-                regexp = "^([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}|0\\d{9})$",
+                regexp = Supplier.CONTACT_PATTERN,
                 message = "Contact must be a valid email or Vietnamese phone number"
         )
         String contact

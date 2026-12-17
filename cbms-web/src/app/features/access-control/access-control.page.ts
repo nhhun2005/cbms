@@ -27,11 +27,11 @@ export class AccessControlPage implements OnInit {
   readonly success = signal('');
   readonly roleName = new FormControl('', {
     nonNullable: true,
-    validators: [nonBlank, Validators.minLength(2), Validators.maxLength(50)],
+    validators: [nonBlank, Validators.pattern(/^\s*\S.*\S\s*$/), Validators.maxLength(50)],
   });
   readonly permissionName = new FormControl('', {
     nonNullable: true,
-    validators: [nonBlank, Validators.minLength(2), Validators.maxLength(100)],
+    validators: [nonBlank, Validators.pattern(/^\s*\S.*\S\s*$/), Validators.maxLength(100)],
   });
   ngOnInit(): void {
     void this.load();

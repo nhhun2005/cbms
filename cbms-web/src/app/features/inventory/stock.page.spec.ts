@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { beforeEach, afterEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import { StockPage } from './stock.page';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { SessionService } from '../auth/session.service';
 describe('stock operation integration', () => {
+  let fixture: ComponentFixture<StockPage>;
   let page: StockPage;
   let http: HttpTestingController;
   const base = environment.apiBaseUrl;
@@ -23,7 +24,8 @@ describe('stock operation integration', () => {
       permissions: ['READ_INVENTORY', 'WRITE_INVENTORY', 'READ_SUPPLIERS', 'READ_ORDERS'],
       status: 'WORKING',
     });
-    page = TestBed.createComponent(StockPage).componentInstance;
+    fixture = TestBed.createComponent(StockPage);
+    page = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
     page.materials.set([testMaterial]);
     page.orders.set([testOrder]);
@@ -96,5 +98,61 @@ describe('stock operation integration', () => {
         createdAt: '',
       }),
     ).toBe(false);
+  });
+
+  it('offers only suppliers seen in history to a sewer without supplier directory access', async () => {
+    TestBed.inject(SessionService).user.update((user) => ({
+      ...user!,
+      roles: ['SEWER'],
+      permissions: ['READ_INVENTORY'],
+    }));
+    fixture.detectChanges();
+    http.expectOne(base + '/materials').flush({ data: [] });
+    http.expectNone(base + '/suppliers');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    http.expectOne(base + '/stock-movements/history').flush({
+      data: [
+        { id: 'a', supplierId: 's1', supplierName: 'An' },
+        { id: 'b', supplierId: 's1', supplierName: 'An' },
+        { id: 'c', supplierId: null, supplierName: null },
+      ],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('#history-supplier') as HTMLSelectElement;
+    expect(select?.options.length).toBe(2);
+    expect(select.options[1].textContent).toContain('An');
+    fixture.componentInstance.filters.controls.supplierId.setValue('s1');
+    const filter = fixture.componentInstance.history();
+    http.expectOne(base + '/stock-movements/history?supplierId=s1').flush({ data: [] });
+    await filter;
+    fixture.detectChanges();
+    expect(select.options.length).toBe(2);
+  });
+
+  it('marks both date fields when the end date precedes the start date', async () => {
+    const instance = fixture.componentInstance;
+    instance.filters.patchValue({ from: '2026-02-02', to: '2026-02-01' });
+    fixture.detectChanges();
+    http.expectOne(base + '/materials').flush({ data: [] });
+    http.expectOne(base + '/suppliers').flush({ data: [] });
+    http.expectOne(base + '/orders').flush({ data: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    http.expectNone(base + '/stock-movements/history');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    for (const id of ['history-from', 'history-to']) {
+      expect(fixture.nativeElement.querySelector('#' + id).getAttribute('aria-invalid')).toBe(
+        'true',
+      );
+    }
+    expect(fixture.nativeElement.querySelector('#history-date-error')?.textContent).toContain(
+      'Ngày',
+    );
+    const to = fixture.nativeElement.querySelector('#history-to') as HTMLInputElement;
+    to.value = '2026-02-02';
+    to.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#history-date-error')).toBeNull();
   });
 });

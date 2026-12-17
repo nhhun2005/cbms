@@ -31,7 +31,7 @@
       <p>
         <strong>Khách hàng</strong><br />{{ o.customer?.name }}
         @if (o.customer?.phone) {
-          · {{ o.customer?.phone }}
+          · {{ o.customer.phone }}
         }
       </p>
       <p><strong>Ngày tạo</strong><br />{{ o.createdAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
@@ -81,7 +81,7 @@
           <button class="secondary" (click)="editCurtain()" [disabled]="busy()">Thêm rèm</button>
         }
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0">
         <table>
           <thead>
             <tr>

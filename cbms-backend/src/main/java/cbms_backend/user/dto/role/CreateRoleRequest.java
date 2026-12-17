@@ -12,4 +12,7 @@ public record CreateRoleRequest(
         String name,
         Set<UUID> permissionIds
 ) {
+    public CreateRoleRequest {
+        name = name == null ? null : name.strip();
+    }
 }

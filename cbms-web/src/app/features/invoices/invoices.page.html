@@ -36,7 +36,7 @@
 <section class="card">
   <h2>Yêu cầu xuất hóa đơn</h2>
   @if (requests(); as queue) {
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0">
       <table>
         <thead>
           <tr>
@@ -174,7 +174,7 @@
     ><input id="invoice-search" type="search" (input)="search($event)" />
   </div>
   @if (!loading() && !error()) {
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0">
       <table>
         <thead>
           <tr>
