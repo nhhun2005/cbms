@@ -1,5 +1,6 @@
 package cbms_backend.order.service;
 
+import cbms_backend.core.paging.PageQuery;
 import cbms_backend.core.exception.*;
 import cbms_backend.auth.service.StaffAccess;
 import cbms_backend.core.util.ApiResponse;
@@ -145,6 +146,7 @@ public class OrderServiceImplement implements OrderService {
         if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("Page must be nonnegative and size must be between 1 and 100");
         }
+        PageQuery.validateOffset(page, size);
         var roles = staff.workRoles();
         var result = orderRepository.findListPage(status, customerId, userId, query.strip(),
                 staff.managesOrders(), roles.contains(AssignmentRole.INSTALLER), staff.id(), roles,
@@ -226,21 +228,25 @@ public class OrderServiceImplement implements OrderService {
     private void restoreCanceledOrderStock(Order order) {
         // Keep the original OUT history and append compensating IN movements.
         // Lock materials in a stable order to avoid deadlocks across cancellations.
-        var totals = new java.util.TreeMap<UUID, BigDecimal>();
+        var totals = new java.util.HashMap<UUID, BigDecimal>();
         for (StockMovement movement : stockMovementRepository.findByOrderIdAndTypeAndVoidedAtIsNull(
                 order.getId(), StockMovementType.OUT)) {
             totals.merge(movement.getMaterial().getId(), BigDecimal.valueOf(movement.getQuantity()), BigDecimal::add);
         }
-        for (var entry : totals.entrySet()) {
-            Material material = materialRepository.findByIdForUpdate(entry.getKey())
-                    .orElseThrow(() -> new MaterialNotExistsException("Material does not exist"));
-            material.setQuantity(BigDecimal.valueOf(material.getQuantity()).add(entry.getValue()).doubleValue());
+        if (totals.isEmpty()) return;
+        var materials = materialRepository.lockForReturn(totals.keySet());
+        if (materials.size() != totals.size()) {
+            throw new MaterialNotExistsException("Material does not exist");
+        }
+        for (Material material : materials) {
+            BigDecimal quantity = totals.get(material.getId());
+            material.setQuantity(BigDecimal.valueOf(material.getQuantity()).add(quantity).doubleValue());
             materialRepository.save(material);
             StockMovement returned = new StockMovement();
             returned.setMaterial(material);
             returned.setOrder(order);
             returned.setType(StockMovementType.IN);
-            returned.setQuantity(entry.getValue().doubleValue());
+            returned.setQuantity(quantity.doubleValue());
             stockMovementRepository.save(returned);
         }
     }

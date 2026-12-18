@@ -1,5 +1,6 @@
 package cbms_backend.invoice.request;
 
+import cbms_backend.core.paging.PageQuery;
 import cbms_backend.core.exception.OrderNotExistsException;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.invoice.entity.Invoice;
@@ -53,6 +54,7 @@ public class InvoiceRequestService {
         if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("Page must be nonnegative and size must be between 1 and 100");
         }
+        PageQuery.validateOffset(page, size);
         return ApiResponse.success(requestRepository.findQueue(PageRequest.of(page, size)));
     }
 

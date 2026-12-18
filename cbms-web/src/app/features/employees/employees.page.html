@@ -41,6 +41,7 @@
             <option [value]="r.id">{{ r.name }}</option>
           }
         </select>
+        <app-list-pager [list]="roleChoices" label="vai trò" [append]="true" />
         @if (form.controls.roleIds.touched && form.controls.roleIds.invalid) {
           <small class="field-error">Vui lòng chọn ít nhất một vai trò.</small>
         }
@@ -186,6 +187,7 @@
           }
         }
       </select>
+      <app-list-pager [list]="roleChoices" label="vai trò" [append]="true" />
       @if (roleId.touched && roleId.invalid) {
         <small class="field-error">Vui lòng chọn vai trò.</small>
       }

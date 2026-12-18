@@ -29,6 +29,7 @@
     @if (!loading() && !roles().length && !error()) {
       <p class="empty">Chưa có vai trò.</p>
     }
+    <app-list-pager [list]="roleList" label="vai trò" />
     <form (submit)="$event.preventDefault(); createRole()" style="margin-top: 24px">
       <div class="field">
         <label for="role-name">Tên vai trò mới</label
@@ -60,6 +61,7 @@
           </button>
         </div>
       }
+      <app-list-pager [list]="permissionList" label="quyền" />
     }
   </section>
 </div>
@@ -103,6 +105,7 @@
       </tbody>
     </table>
   </div>
+  <app-list-pager [list]="permissionList" label="quyền" />
   @if (!permissions().length && !loading() && !error()) {
     <p class="empty">Chưa có quyền.</p>
   }

@@ -17,6 +17,10 @@ public interface MaterialRepository extends JpaRepository<Material, UUID> {
     @Query("select e from Material e where e.id = :id")
     Optional<Material> findByIdForUpdate(@Param("id") UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Material m where m.id in :ids order by m.id")
+    java.util.List<Material> lockForReturn(@Param("ids") java.util.Set<UUID> ids);
+
     Optional<Material> findByName(String name);
     boolean existsByName(String name);
     boolean existsByNameAndIdNot(String name, UUID id);

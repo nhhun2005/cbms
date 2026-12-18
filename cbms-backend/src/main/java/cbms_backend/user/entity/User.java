@@ -21,6 +21,7 @@ import java.util.UUID;
 @Setter
 @Entity
 @Table(name="users")
+@org.hibernate.annotations.BatchSize(size = 100)
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

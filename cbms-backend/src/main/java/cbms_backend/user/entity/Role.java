@@ -26,6 +26,7 @@ public class Role {
     @Column(nullable = false, unique = true, length = 50)
     private String name;
 
+    @org.hibernate.annotations.BatchSize(size = 100)
     @ManyToMany
     @JoinTable(
             name = "role_permissions",

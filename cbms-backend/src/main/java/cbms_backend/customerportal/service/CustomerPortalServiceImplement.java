@@ -1,5 +1,6 @@
 package cbms_backend.customerportal.service;
 
+import cbms_backend.core.paging.PageQuery;
 import cbms_backend.core.exception.OrderNotExistsException;
 import cbms_backend.core.util.ApiResponse;
 import cbms_backend.customerportal.dto.CustomerCurtainResponse;
@@ -20,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,8 +37,11 @@ public class CustomerPortalServiceImplement implements CustomerPortalService {
         Pageable pageable = pageRequest(page, size);
         List<Order> orders = orderRepository.findByCustomerPhoneOrderByCreatedAtDesc(phone, pageable);
 
+        var prices = orders.isEmpty() ? java.util.Map.<UUID, Invoice>of()
+                : invoiceRepository.findByOrderIdIn(orders.stream().map(Order::getId).toList()).stream()
+                    .collect(Collectors.toMap(i -> i.getOrder().getId(), Function.identity()));
         List<CustomerOrderResponse> responseList = orders.stream()
-                .map(this::mapToCustomerOrderResponse)
+                .map(order -> mapToCustomerOrderResponse(order, Optional.ofNullable(prices.get(order.getId()))))
                 .toList();
 
         return ApiResponse.success(responseList, "Orders retrieved successfully");
@@ -53,6 +59,7 @@ public class CustomerPortalServiceImplement implements CustomerPortalService {
     private PageRequest pageRequest(int page, int size) {
         if (page < 0) throw new IllegalArgumentException("Page index must not be less than zero");
         if (size < 1 || size > 100) throw new IllegalArgumentException("Page size must be between 1 and 100");
+        PageQuery.validateOffset(page, size);
         return PageRequest.of(page, size);
     }
 
@@ -62,17 +69,16 @@ public class CustomerPortalServiceImplement implements CustomerPortalService {
         Order order = orderRepository.findByIdAndCustomerPhone(orderId, phone)
                 .orElseThrow(() -> new OrderNotExistsException("Order does not exist"));
 
-        return ApiResponse.success(mapToCustomerOrderResponse(order), "Order retrieved successfully");
+        return ApiResponse.success(mapToCustomerOrderResponse(order, invoiceRepository.findByOrderId(orderId)), "Order retrieved successfully");
     }
 
-    private CustomerOrderResponse mapToCustomerOrderResponse(Order order) {
+    private CustomerOrderResponse mapToCustomerOrderResponse(Order order, Optional<Invoice> invoiceOpt) {
         List<CustomerCurtainResponse> curtains = order.getCurtains() == null
                 ? List.of()
                 : order.getCurtains().stream()
                 .map(c -> new CustomerCurtainResponse(c.getId(), c.getWidth(), c.getHeight()))
                 .toList();
 
-        Optional<Invoice> invoiceOpt = invoiceRepository.findByOrderId(order.getId());
         PriceStatus priceStatus = invoiceOpt.isPresent() ? PriceStatus.ISSUED : PriceStatus.UNAVAILABLE;
         CustomerOrderPriceResponse price = invoiceOpt
                 .map(inv -> new CustomerOrderPriceResponse(

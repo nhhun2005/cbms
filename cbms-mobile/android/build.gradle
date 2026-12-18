@@ -27,3 +27,16 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// The generated Cordova module pulls pre-1.8 JDK extensions into its test APK.
+// Align them with the Kotlin stdlib already on the Android test classpath.
+project(':capacitor-cordova-android-plugins') {
+    plugins.withId('com.android.library') {
+        dependencies {
+            constraints {
+                androidTestImplementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+                androidTestImplementation 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+            }
+        }
+    }
+}

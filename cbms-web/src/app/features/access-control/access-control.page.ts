@@ -1,4 +1,5 @@
 import { SessionService } from '../auth/session.service';
+import { ListPager, PagedList } from '../../shared/paged-list';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -10,7 +11,7 @@ import { nonBlank } from '../../shared/validators';
 
 @Component({
   selector: 'app-access-control-page',
-  imports: [ReactiveFormsModule],
+  imports: [ListPager, ReactiveFormsModule],
   templateUrl: './access-control.page.html',
 })
 export class AccessControlPage implements OnInit {
@@ -18,8 +19,10 @@ export class AccessControlPage implements OnInit {
   private readonly session = inject(SessionService);
   private readonly api = inject(EmployeeApi);
   private readonly confirm = inject(ConfirmationService);
-  readonly roles = signal<Role[]>([]);
-  readonly permissions = signal<Permission[]>([]);
+  readonly roleList = new PagedList((page, query) => this.api.roles(page, query));
+  readonly roles = this.roleList.items;
+  readonly permissionList = new PagedList((page, query) => this.api.permissions(page, query));
+  readonly permissions = this.permissionList.items;
   readonly selected = signal<Role | null>(null);
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -40,14 +43,9 @@ export class AccessControlPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [roles, permissions] = await Promise.all([
-        firstValueFrom(this.api.roles()),
-        firstValueFrom(this.api.permissions()),
-      ]);
-      this.roles.set(roles);
-      this.permissions.set(permissions);
+      await Promise.all([this.roleList.load(), this.permissionList.load()]);
       const selected = this.selected();
-      if (selected) this.selected.set(roles.find((r) => r.id === selected.id) ?? null);
+      if (selected) this.selected.set(this.roles().find((r) => r.id === selected.id) ?? null);
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {

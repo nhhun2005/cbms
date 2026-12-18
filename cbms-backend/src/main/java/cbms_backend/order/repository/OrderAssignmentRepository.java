@@ -12,6 +12,7 @@ import java.util.UUID;
 
 @Repository
 public interface OrderAssignmentRepository extends JpaRepository<OrderAssignment, UUID> {
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "user")
     List<OrderAssignment> findByOrderId(UUID orderId);
     List<OrderAssignment> findByUserId(UUID userId);
     boolean existsByUserId(UUID userId);

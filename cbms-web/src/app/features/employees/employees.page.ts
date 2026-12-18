@@ -23,7 +23,8 @@ export class EmployeesPage implements OnInit {
   readonly session = inject(SessionService);
   readonly canManageStaff = computed(() => this.session.has('WRITE_EMPLOYEES'));
   readonly canAssignRoles = computed(() => this.session.has('WRITE_ACCESS_CONTROL'));
-  readonly roles = signal<Role[]>([]);
+  readonly roleChoices = new PagedList((page, query) => this.api.roleOptions(page, query));
+  readonly roles = this.roleChoices.items;
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -64,14 +65,13 @@ export class EmployeesPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [, roles] = await Promise.all([
+      await Promise.all([
         this.list.load(),
         this.canManageStaff() || this.canAssignRoles()
-          ? firstValueFrom(this.api.roleOptions())
+          ? this.roleChoices.load(0)
           : Promise.resolve([]),
       ]);
       const users = this.users();
-      this.roles.set(roles);
       const selected = this.roleUser();
       if (selected) this.roleUser.set(users.find((u) => u.id === selected.id) ?? null);
     } catch (e) {
@@ -162,7 +162,7 @@ export class EmployeesPage implements OnInit {
       'Đã gán vai trò.',
     );
   }
-  async removeRole(user: User, role: Role): Promise<void> {
+  async removeRole(user: User, role: Pick<Role, 'id' | 'name'>): Promise<void> {
     if (await this.confirm.ask('Gỡ vai trò?', `Gỡ ${role.name} khỏi ${user.name}?`, true))
       await this.mutation(
         () => firstValueFrom(this.api.removeRole(user.id, role.id)),

@@ -20,8 +20,8 @@ public class OrderPageController {
 
     @GetMapping("/assignments/page")
     public ApiResponse<PageResult<OrderPages.Assignment>> assignments(PageQuery page,
-            @RequestParam(required = false) UUID userId) {
-        return ApiResponse.success(pages.assignments(page, userId));
+            @RequestParam(required = false) UUID userId, @RequestParam(required = false) UUID orderId) {
+        return ApiResponse.success(pages.assignments(page, userId, orderId));
     }
 
     @GetMapping("/assignments/employees")

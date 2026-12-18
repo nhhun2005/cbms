@@ -60,7 +60,7 @@
       </div>
       <div class="field">
         <label for="statistics-group">Phân loại theo</label
-        ><select id="statistics-group" (change)="setGroup($event)">
+        ><select [value]="group()" id="statistics-group" (change)="setGroup($event)">
           <option value="customer">Khách hàng</option>
           <option value="employee">Nhân viên</option>
         </select>
@@ -84,7 +84,8 @@
         </tbody>
       </table>
     </div>
-    @if (!groups().length) {
+    <app-list-pager [list]="groupList" label="nhóm" />
+    @if (!groups().length && !groupList.loading() && !groupList.error()) {
       <p class="empty">Chưa có đơn hàng trong tháng đã chọn.</p>
     }
   </section>

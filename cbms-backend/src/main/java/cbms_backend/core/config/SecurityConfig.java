@@ -107,10 +107,10 @@ public class SecurityConfig {
                                 .access(permission("READ_INVOICES", MANAGER))
                         .requestMatchers(group("/invoices")).access(permission("WRITE_INVOICES", MANAGER))
                         .requestMatchers(readAt("/users/assignable"), readAt("/users/assignable/page")).access(permission("READ_EMPLOYEES", MANAGER))
-                        .requestMatchers(readAt("/users/role-options")).access((authentication, context) ->
+                        .requestMatchers(readAt("/users/role-options"), readAt("/users/role-options/page")).access((authentication, context) ->
                                 new AuthorizationDecision(authentication.get().getPrincipal() instanceof StaffAccess staff
                                         && staff.isOwner() && (staff.has("WRITE_EMPLOYEES") || staff.has("WRITE_ACCESS_CONTROL"))))
-                        .requestMatchers(readAt("/users/{id}/roles")).access(permission("READ_ACCESS_CONTROL", OWNER))
+                        .requestMatchers(readAt("/users/{id}/roles"), readAt("/users/{id}/roles/page")).access(permission("READ_ACCESS_CONTROL", OWNER))
                         .requestMatchers(PATHS.matcher(POST, API + "/users/{id}/roles"),
                                 PATHS.matcher(POST, API + "/users/{id}/roles/{roleId}"),
                                 PATHS.matcher(DELETE, API + "/users/{id}/roles/{roleId}"))

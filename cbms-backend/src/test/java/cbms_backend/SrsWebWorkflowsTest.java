@@ -237,6 +237,7 @@ class SrsWebWorkflowsTest {
     void disabledAndReenabledAccountMustSignInAgain() throws Exception {
         var owner = staff("Chủ tiệm");
         var worker = staff("Thợ may");
+        org.junit.jupiter.api.Assertions.assertEquals(1800, worker.session().getMaxInactiveInterval());
         for (String action : new String[]{"disable", "enable"}) {
             mvc.perform(patch(BASE + "/users/{id}/{action}", worker.id(), action).session(owner.session()).with(csrf()))
                     .andExpect(status().isOk());
@@ -244,6 +245,46 @@ class SrsWebWorkflowsTest {
         mvc.perform(get(BASE + "/auth/me").session(worker.session())).andExpect(status().isUnauthorized());
         mvc.perform(get(BASE + "/auth/me").session(login(worker.phone()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.sessionVersion").doesNotExist());
+    }
+
+    @Test
+    void excessiveOffsetsAreRejectedBeforeCallingJpa() throws Exception {
+        var owner = staff("Chủ tiệm");
+        var customer = customer();
+        String query = "?page=2147483647&size=100";
+        for (String path : List.of("/public/orders/lookup", "/public/orders/lookup/page")) {
+            mvc.perform(post(BASE + path + query).contentType("application/json").content(phoneBody(customer)))
+                    .andExpect(status().isBadRequest());
+        }
+        for (String path : List.of("/orders/page", "/invoice-requests", "/roles/page")) {
+            mvc.perform(get(BASE + path + query).session(owner.session())).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void legacyLookupBatchesInvoicesAndCurtains() throws Exception {
+        var customer = customer();
+        for (int i = 0; i < 8; i++) {
+            var id = order(customer, "COMPLETED", "2096-01-15 10:00:00+07");
+            jdbc.sql("insert into curtains(order_id, width, height) values (:id, 1, 2)").param("id", id).update();
+            if (i % 2 == 0) {
+                jdbc.sql("insert into invoices(order_id, customer_id, subtotal, tax_rate, total) values (:id,:c,1,0,1)")
+                        .param("id", id).param("c", customer.id()).update();
+            }
+        }
+        entityManager.clear();
+        var stats = entityManager.getEntityManagerFactory()
+                .unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean enabled = stats.isStatisticsEnabled();
+        try {
+            stats.setStatisticsEnabled(true);
+            long before = stats.getPrepareStatementCount();
+            mvc.perform(post(BASE + "/public/orders/lookup").contentType("application/json").content(phoneBody(customer)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(8));
+            org.junit.jupiter.api.Assertions.assertEquals(3, stats.getPrepareStatementCount() - before);
+        } finally {
+            stats.setStatisticsEnabled(enabled);
+        }
     }
 
     @Test
@@ -311,6 +352,11 @@ class SrsWebWorkflowsTest {
                     values (:order, :customer, 100000, 0.1, 110000, timestamptz '2094-02-28 17:40:00+00')
                     """).param("order", id).param("customer", customer.id()).update();
         }
+        mvc.perform(get(BASE + "/statistics/months?year=2094").session(owner.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(12))
+                .andExpect(jsonPath("$.data[2].revenue").value(110000));
+        mvc.perform(get(BASE + "/statistics/groups/page?year=2094&month=3&group=EMPLOYEE&size=1").session(owner.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].count").value(2));
         mvc.perform(get(BASE + "/statistics?year=2094&month=3&group=EMPLOYEE").session(owner.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.months[1].orderCount").value(0))

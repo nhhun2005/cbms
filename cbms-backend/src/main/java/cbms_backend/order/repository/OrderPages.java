@@ -25,11 +25,14 @@ public class OrderPages {
     public record Option(UUID id, String customerName, OrderStatus status) {}
     public record Employee(UUID id, String name) {}
 
-    public PageResult<Assignment> assignments(PageQuery page, UUID userId) {
+    public PageResult<Assignment> assignments(PageQuery page, UUID userId, UUID orderId) {
+        var params = new java.util.HashMap<String, UUID>();
+        params.put("userId", userId);
+        params.put("orderId", orderId);
         return reader.read(page, Assignment.class, "a.id, o.id, c.name, u.id, u.name, a.role",
                 "from OrderAssignment a join a.order o join o.customer c join a.user u"
-                        + (userId == null ? "" : " where u.id = :id"),
-                "o.createdAt desc, o.id desc, a.id", userId == null ? Map.of() : Map.of("id", userId));
+                        + " where (:userId is null or u.id = :userId) and (:orderId is null or o.id = :orderId)",
+                "o.createdAt desc, o.id desc, a.id", params);
     }
 
     public PageResult<Employee> employees(PageQuery page) {

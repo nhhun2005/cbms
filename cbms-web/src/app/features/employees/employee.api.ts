@@ -29,14 +29,17 @@ export class EmployeeApi {
   invite(name: string, phone: string, roleIds: string[]) {
     return this.api.post<Invitation>('/invitations', { name, phone, roleIds });
   }
-  roleOptions() {
-    return this.api.get<Role[]>('/users/role-options');
+  roleOptions(page: number, query: string) {
+    return this.api.get<ListPage<Pick<Role, 'id' | 'name'>>>('/users/role-options/page', {
+      page,
+      query,
+    });
   }
-  roles() {
-    return this.api.get<Role[]>('/roles');
+  roles(page: number, query: string) {
+    return this.api.get<ListPage<Role>>('/roles/page', { page, query });
   }
-  permissions() {
-    return this.api.get<Permission[]>('/permissions');
+  permissions(page: number, query: string) {
+    return this.api.get<ListPage<Permission>>('/permissions/page', { page, query });
   }
   createRole(name: string, permissionIds: string[]) {
     return this.api.post<Role>('/roles', { name, permissionIds });

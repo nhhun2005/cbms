@@ -1,3 +1,4 @@
+import { ListPage, ListPager, PagedList } from '../../shared/paged-list';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -11,14 +12,22 @@ interface Report {
 
 @Component({
   selector: 'app-statistics-page',
-  imports: [CurrencyPipe, ReactiveFormsModule],
+  imports: [ListPager, CurrencyPipe, ReactiveFormsModule],
   templateUrl: './statistics.page.html',
 })
 export class StatisticsPage implements OnInit {
   private readonly api = inject(ApiClient);
   private requestVersion = 0;
   readonly rows = signal<Report['months']>([]);
-  readonly groups = signal<Report['groups']>([]);
+  readonly groupList = new PagedList((page) =>
+    this.api.get<ListPage<Report['groups'][number]>>('/statistics/groups/page', {
+      year: this.year(),
+      month: this.month(),
+      group: this.group().toUpperCase(),
+      page,
+    }),
+  );
+  readonly groups = this.groupList.items;
   readonly loading = signal(true);
   readonly error = signal('');
   readonly year = signal(
@@ -54,16 +63,11 @@ export class StatisticsPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const report = await firstValueFrom(
-        this.api.get<Report>('/statistics', {
-          year: this.year(),
-          month: this.month(),
-          group: this.group().toUpperCase(),
-        }),
-      );
-      if (version !== this.requestVersion) return;
-      this.rows.set(report.months);
-      this.groups.set(report.groups);
+      const [months] = await Promise.all([
+        firstValueFrom(this.api.get<Report['months']>('/statistics/months', { year: this.year() })),
+        this.groupList.load(0),
+      ]);
+      if (version === this.requestVersion) this.rows.set(months);
     } catch (error) {
       if (version === this.requestVersion) this.error.set(errorMessage(error));
     } finally {
@@ -78,12 +82,12 @@ export class StatisticsPage implements OnInit {
   }
   setMonth(event: Event): void {
     this.month.set(Number((event.target as HTMLSelectElement).value));
-    void this.load();
+    void this.groupList.reload();
   }
   setGroup(event: Event): void {
     this.group.set(
       (event.target as HTMLSelectElement).value === 'employee' ? 'employee' : 'customer',
     );
-    void this.load();
+    void this.groupList.reload();
   }
 }

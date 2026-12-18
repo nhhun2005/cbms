@@ -79,7 +79,7 @@ class OrderWorkflowTest {
         when(orders.save(order)).thenReturn(order);
         when(movements.findByOrderIdAndTypeAndVoidedAtIsNull(order.getId(), StockMovementType.OUT))
                 .thenReturn(List.of(first, second));
-        when(materials.findByIdForUpdate(material.getId())).thenReturn(Optional.of(material));
+        when(materials.lockForReturn(java.util.Set.of(material.getId()))).thenReturn(List.of(material));
         service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(OrderStatus.CANCELED), owner());
         service.updateOrderStatus(order.getId(), new UpdateOrderStatusRequest(OrderStatus.CANCELED), owner());
         assertEquals(15.0, material.getQuantity());

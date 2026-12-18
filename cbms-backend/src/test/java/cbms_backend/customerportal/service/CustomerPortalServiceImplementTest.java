@@ -85,7 +85,8 @@ class CustomerPortalServiceImplementTest {
 
         when(orderRepository.findByCustomerPhoneOrderByCreatedAtDesc(eq(testPhone), any(Pageable.class)))
                 .thenReturn(List.of(order));
-        when(invoiceRepository.findByOrderId(orderId)).thenReturn(Optional.of(invoice));
+        invoice.setOrder(order);
+        when(invoiceRepository.findByOrderIdIn(List.of(orderId))).thenReturn(List.of(invoice));
 
         ApiResponse<List<CustomerOrderResponse>> response =
                 customerPortalService.lookupOrdersByPhone(testPhone, 0, 20);
@@ -117,7 +118,7 @@ class CustomerPortalServiceImplementTest {
     void lookupOrdersByPhone_withoutInvoice_shouldReturnUnavailablePrice() {
         when(orderRepository.findByCustomerPhoneOrderByCreatedAtDesc(eq(testPhone), any(Pageable.class)))
                 .thenReturn(List.of(order));
-        when(invoiceRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
+        when(invoiceRepository.findByOrderIdIn(List.of(orderId))).thenReturn(List.of());
 
         ApiResponse<List<CustomerOrderResponse>> response =
                 customerPortalService.lookupOrdersByPhone(testPhone, 0, 20);
