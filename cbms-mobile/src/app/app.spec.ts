@@ -3,7 +3,7 @@ import { SessionService, ConfirmationService } from './staff-ui';
 import { InvitationPage, invitationToken } from './invitation.page';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { appConfig } from './app.config';
+import { appConfig, mobileApiUrl } from './app.config';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,10 @@ describe('Android staff entry', () => {
     TestBed.configureTestingModule({
       providers: [...appConfig.providers, provideHttpClientTesting()],
     });
+  });
+
+  it('keeps the API on the WebView host for SameSite cookies', () => {
+    expect(mobileApiUrl(new URL('http://100.64.0.1:4200'))).toBe('http://100.64.0.1:8080/api/v1');
   });
 
   it('offers only staff routes, including the protected employee workflows', () => {

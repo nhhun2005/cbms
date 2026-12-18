@@ -16,11 +16,11 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class ExampleInstrumentedTest {
     @Test
-    public void bundledStaffAppUsesLocalOrigin() throws Exception {
+    public void bundledStaffAppUsesConfiguredOrigin() throws Exception {
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals("vn.id.nhhun2005", app.getPackageName());
         CapConfig config = CapConfig.loadDefault(app);
-        assertEquals("localhost:4200", config.getHostname());
+        assertTrue(config.getHostname().endsWith(":4200"));
         assertEquals("http", config.getAndroidScheme());
         try (InputStream index = app.getAssets().open("public/index.html")) {
             assertTrue(index.read() != -1);
@@ -28,9 +28,12 @@ public class ExampleInstrumentedTest {
     }
 
     @Test
-    public void cleartextIsRestrictedToLocalhost() {
+    public void cleartextIsRestrictedToConfiguredHost() {
         NetworkSecurityPolicy policy = NetworkSecurityPolicy.getInstance();
-        assertTrue(policy.isCleartextTrafficPermitted("localhost"));
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String host = CapConfig.loadDefault(app).getHostname().split(":")[0];
+        assertTrue(policy.isCleartextTrafficPermitted(host));
+        assertFalse(policy.isCleartextTrafficPermitted("192.168.1.1"));
         assertFalse(policy.isCleartextTrafficPermitted("example.com"));
     }
 }

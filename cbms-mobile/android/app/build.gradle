@@ -1,6 +1,19 @@
 apply plugin: 'com.android.application'
 
+def server = new groovy.json.JsonSlurper().parse(file('src/main/assets/capacitor.config.json')).server
+
+def apiHost = server.hostname.split(':')[0]
+def networkRes = layout.buildDirectory.dir('generated/cbms/res')
+def generateNetworkPolicy = tasks.register('generateNetworkPolicy', Copy) {
+    inputs.property('apiHost', apiHost)
+    from('src/main/network') {
+        expand(apiHost: apiHost)
+    }
+    into(networkRes)
+}
+
 android {
+    sourceSets.main.res.srcDir(networkRes)
     namespace = "vn.id.nhhun2005"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -23,6 +36,8 @@ android {
         }
     }
 }
+
+preBuild.dependsOn(generateNetworkPolicy)
 
 repositories {
     flatDir{

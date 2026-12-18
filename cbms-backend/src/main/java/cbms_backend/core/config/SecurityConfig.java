@@ -3,6 +3,10 @@ package cbms_backend.core.config;
 import cbms_backend.auth.service.ActiveStaffFilter;
 import cbms_backend.auth.service.SessionAuthService;
 import cbms_backend.auth.service.StaffAccess;
+import org.apache.catalina.connector.Connector;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -33,6 +37,38 @@ import static org.springframework.http.HttpMethod.*;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+    private final String tailscaleIp;
+
+    public SecurityConfig(@Value("${cbms.tailscale.ip:}") String tailscaleIp) {
+        if (!tailscaleIp.isEmpty() && !isTailscaleIp(tailscaleIp)) {
+            throw new IllegalArgumentException("Expected a Tailscale IPv4 address");
+        }
+        this.tailscaleIp = tailscaleIp;
+    }
+
+    private static boolean isTailscaleIp(String ip) {
+        if (!ip.matches("100(?:[.](?:0|[1-9][0-9]{0,2})){3}")) return false;
+        String[] parts = ip.split("[.]");
+        int second = Integer.parseInt(parts[1]);
+        return second >= 64 && second <= 127
+                && Integer.parseInt(parts[2]) <= 255 && Integer.parseInt(parts[3]) <= 255;
+    }
+
+    @Bean
+    public WebServerFactoryCustomizer<TomcatServletWebServerFactory> localNetwork() {
+        return factory -> {
+            if (tailscaleIp.isEmpty()) return;
+            // Keep the desktop proxy on loopback without exposing the API on every LAN interface.
+            factory.setAddress(java.net.InetAddress.getLoopbackAddress());
+            Connector tailnet = new Connector();
+            tailnet.setPort(factory.getPort());
+            if (!tailnet.setProperty("address", tailscaleIp)) {
+                throw new IllegalStateException("Cannot bind the Tailscale connector");
+            }
+            factory.addAdditionalConnectors(tailnet);
+        };
+    }
+
     private static final String API = "/api/v1";
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
     private static final OrRequestMatcher PUBLIC_WRITES = new OrRequestMatcher(
@@ -56,6 +92,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of("http://localhost:4200", "http://127.0.0.1:4200"));
+        if (!tailscaleIp.isEmpty()) configuration.addAllowedOrigin("http://" + tailscaleIp + ":4200");
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

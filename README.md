@@ -10,9 +10,11 @@ A curtain management system designed for curtain shops to manage sales, producti
 
 ## Web and database rollout
 
-Deploy the web build and API behind the same HTTPS origin. Set
-`cbms.session.secure-cookie=true` and point `app.invitation.frontend-url` to that
-origin's `/set-password` page.
+Run the web client locally on port 4200. Its development proxy forwards
+`/api` to `127.0.0.1:8080`. To connect an Android phone through Tailscale,
+set `CBMS_TAILSCALE_IP` to the desktop's Tailscale IPv4 address for both
+Spring Boot and the Android build. See [Android setup](cbms-mobile/README.md).
+Keep the local session cookie settings and paste staff invitation links into the app.
 
 Flyway V12 permanently drops both coordinate columns from customer_addresses.
 Back up the database and stop older API instances before migration. Address

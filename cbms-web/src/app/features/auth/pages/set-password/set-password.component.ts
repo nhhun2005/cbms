@@ -83,10 +83,12 @@ export class SetPasswordComponent implements OnInit {
           const status = this.errorStatus(err);
           if (status === 410) {
             this.verifyingError.set(
-              'Liên kết kích hoạt đã hết hạn (sau 24 giờ). Vui lòng liên hệ quản trị viên để nhận liên kết mới.',
+              'Liên kết kích hoạt đã hết hạn. Vui lòng liên hệ quản trị viên để nhận liên kết mới.',
             );
           } else if (status === 400) {
-            this.verifyingError.set(errorMessage(err));
+            this.verifyingError.set(
+              'Liên kết không hợp lệ hoặc đã được sử dụng. Hãy yêu cầu chủ tiệm cấp liên kết mới.',
+            );
           } else {
             this.verifyingError.set(
               'Không thể kết nối tới máy chủ. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.',

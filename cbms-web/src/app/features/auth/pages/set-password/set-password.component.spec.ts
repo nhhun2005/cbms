@@ -67,6 +67,14 @@ describe('SetPasswordComponent', () => {
     expect(component.userInfo()?.phone).toBe('0987654321');
   });
 
+  it('explains how to replace an invalid or consumed invitation', async () => {
+    await setupTest('consumed-token');
+    invitationServiceMock.verifyToken.mockReturnValue(throwError(() => ({ status: 400 })));
+    fixture.detectChanges();
+    expect(component.verifyingError()).toContain('đã được sử dụng');
+    expect(component.userInfo()).toBeNull();
+  });
+
   it('should show expired error when token verification returns 410', async () => {
     await setupTest('expired-token');
     invitationServiceMock.verifyToken.mockReturnValue(
