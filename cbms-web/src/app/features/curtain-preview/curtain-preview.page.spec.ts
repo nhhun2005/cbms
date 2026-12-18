@@ -104,8 +104,78 @@ describe('CurtainPreviewPage', () => {
     expect(renderer.render).toHaveBeenLastCalledWith(
       page.matrix(),
       expect.objectContaining({ scaleX: 1.25 }),
-      expect.objectContaining({ id: 'linen-natural' }),
+      expect.objectContaining({ id: 'HP35-1' }),
     );
+  });
+
+  it('filters fabric codes without changing the active fabric', async () => {
+    await page.confirmSelection();
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input[type=search]');
+    for (const [query, count] of [
+      ['  hp35-7 ', 1],
+      ['unknown', 0],
+      ['', page.fabrics.length],
+    ] as const) {
+      input.value = query;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.fabric-option')).toHaveLength(count);
+      expect(page.selectedFabric().id).toBe('HP35-1');
+    }
+  });
+
+  it('adjusts the live projection without accepting crossed corners or reloading', async () => {
+    await page.confirmSelection();
+    fixture.detectChanges();
+    const stage = page.stage()!.nativeElement;
+    page.stageSize.set({ width: 800, height: 600 });
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    stage.setPointerCapture = vi.fn();
+    const handle = stage.querySelector('g')!;
+    handle.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        isPrimary: true,
+        pointerId: 1,
+        clientX: 120,
+        clientY: 120,
+      }),
+    );
+    stage.dispatchEvent(
+      new PointerEvent('pointermove', { pointerId: 1, clientX: 790, clientY: 590 }),
+    );
+    expect(page.state.corners()).toEqual(corners);
+    stage.dispatchEvent(
+      new PointerEvent('pointermove', { pointerId: 1, clientX: 160, clientY: 120 }),
+    );
+    expect(page.state.corners()[0].x).toBe(0.2);
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(page.state.corners()[0].x).toBeCloseTo(161 / 800, 6);
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      expect(renderer.render).toHaveBeenLastCalledWith(
+        page.matrix(),
+        page.state.transform(),
+        page.selectedFabric(),
+      ),
+    );
+    expect(page.status()).toBe('READY');
+    expect(renderer.loadModel).toHaveBeenCalledOnce();
+  });
+
+  it('applies the fabric photo from the picker', async () => {
+    await page.confirmSelection();
+    fixture.detectChanges();
+    page.stageSize.set({ width: 800, height: 600 });
+    fixture.nativeElement.querySelector('input[value="HP35-7"]').click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      expect(renderer.render).toHaveBeenLastCalledWith(
+        page.matrix(),
+        page.state.transform(),
+        expect.objectContaining({ textureUrl: 'assets/material/HP35-7.jpg' }),
+      );
+    });
   });
 
   it('changes fabric on the current preview and reapplies it after editing the region', async () => {
@@ -113,19 +183,19 @@ describe('CurtainPreviewPage', () => {
     fixture.detectChanges();
     page.stageSize.set({ width: 800, height: 600 });
 
-    const cotton = fixture.nativeElement.querySelector(
-      'input[name="preview-fabric"][value="cotton-olive"]',
+    const secondFabric = fixture.nativeElement.querySelector(
+      'input[name="preview-fabric"][value="HP35-2"]',
     ) as HTMLInputElement;
-    expect(cotton).not.toBeNull();
-    cotton.click();
+    expect(secondFabric).not.toBeNull();
+    secondFabric.click();
     fixture.detectChanges();
 
-    expect(page.state.selection()?.materialId).toBe('cotton-olive');
+    expect(page.state.selection()?.materialId).toBe('HP35-2');
     await vi.waitFor(() => {
       expect(renderer.render).toHaveBeenLastCalledWith(
         page.matrix(),
         page.state.transform(),
-        expect.objectContaining({ id: 'cotton-olive' }),
+        expect.objectContaining({ id: 'HP35-2' }),
       );
     });
     expect(page.state.corners()).toEqual(corners);
@@ -135,7 +205,7 @@ describe('CurtainPreviewPage', () => {
     expect(renderer.render).toHaveBeenLastCalledWith(
       page.matrix(),
       page.state.transform(),
-      expect.objectContaining({ id: 'cotton-olive' }),
+      expect.objectContaining({ id: 'HP35-2' }),
     );
   });
 

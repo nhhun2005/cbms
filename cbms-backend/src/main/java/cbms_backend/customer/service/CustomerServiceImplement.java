@@ -109,8 +109,6 @@ public class CustomerServiceImplement implements CustomerService {
         address.setCustomer(customer);
         address.setType(request.type());
         address.setAddress(request.address().trim());
-        address.setLatitude(request.latitude());
-        address.setLongitude(request.longitude());
         address.setIsActive(true);
 
         customer.addAddress(address);
@@ -130,8 +128,6 @@ public class CustomerServiceImplement implements CustomerService {
 
         address.setType(request.type());
         address.setAddress(request.address().trim());
-        address.setLatitude(request.latitude());
-        address.setLongitude(request.longitude());
 
         CustomerAddress updated = customerAddressRepository.save(address);
         return ApiResponse.success(CustomerAddressResponse.fromEntity(updated), "Customer address updated successfully");

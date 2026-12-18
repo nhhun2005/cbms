@@ -14,6 +14,10 @@ Deploy the web build and API behind the same HTTPS origin. Set
 `cbms.session.secure-cookie=true` and point `app.invitation.frontend-url` to that
 origin's `/set-password` page.
 
+Flyway V12 permanently drops both coordinate columns from customer_addresses.
+Back up the database and stop older API instances before migration. Address
+requests now contain only type and address. Responses retain IDs and active status.
+
 Flyway migrations V8–V10 add the standard staff permissions, persist new
 invitations and stock corrections, and preserve order references. Existing
 staff role assignments are retained. Confirm the database has a working owner

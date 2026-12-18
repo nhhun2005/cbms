@@ -46,7 +46,10 @@ export class MaterialsPage implements OnInit {
     price: new FormControl<number | null>(null, [Validators.required, nonNegativeNumber]),
     imageUrl: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.maxLength(500), Validators.pattern(/^$|^https?:\/\/.+/)],
+      validators: [
+        Validators.maxLength(500),
+        Validators.pattern(/^(?:https?:\/\/.+|\/assets\/material\/[\w-]+\.(?:jpe?g|png|webp))$/i),
+      ],
     }),
   });
   readonly quantity = new FormControl<number | null>(null, [

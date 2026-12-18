@@ -11,7 +11,7 @@ describe('PreviewState', () => {
     state.setImage(photo, 'blob:first', 800, 600);
     state.corners.set([{ x: 0, y: 0 }]);
     state.transform.set({ ...DEFAULT_TRANSFORM, scaleX: 1.25 });
-    state.materialId.set('cotton-olive');
+    state.materialId.set('HP35-2');
     state.status.set('READY');
 
     state.setImage(photo, 'blob:second', 400, 300);

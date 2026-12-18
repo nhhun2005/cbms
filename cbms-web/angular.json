@@ -21,6 +21,11 @@
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
+                "glob": "*",
+                "input": ".angular/fabric-images",
+                "output": "assets/material"
+              },
+              {
                 "glob": "**/*",
                 "input": "public"
               }

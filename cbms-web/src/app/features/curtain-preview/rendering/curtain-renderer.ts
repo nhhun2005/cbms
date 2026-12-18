@@ -1,18 +1,17 @@
 import {
+  type BufferGeometry,
   Camera,
-  DataTexture,
   DirectionalLight,
   Group,
   HemisphereLight,
-  LinearFilter,
-  LinearMipmapLinearFilter,
   Matrix3,
+  MirroredRepeatWrapping,
+  Texture,
   Mesh,
   MeshStandardMaterial,
   NoBlending,
   OrthographicCamera,
   PlaneGeometry,
-  RepeatWrapping,
   Scene,
   ShaderMaterial,
   SRGBColorSpace,
@@ -22,6 +21,7 @@ import {
 } from 'three';
 import type { PreviewFabric } from '../preview-fabrics';
 import type { CurtainTransform } from '../preview-state.service';
+import { mountCurtain } from './curtain-fixture';
 import { disposeCurtainModel, loadCurtainModel } from './curtain-model.loader';
 import type { inverseHomography } from './perspective.geometry';
 
@@ -36,7 +36,7 @@ export class CurtainRenderer {
   private readonly material: ShaderMaterial;
   private model: Group | null = null;
   private readonly fabricMaterials = new Set<MeshStandardMaterial>();
-  private weaveTexture: DataTexture | null = null;
+  private readonly photos = new Map<string, Texture<HTMLImageElement>>();
   private appliedFabric: PreviewFabric | null = null;
   private projectionDirty = true;
   private disposed = false;
@@ -56,10 +56,12 @@ export class CurtainRenderer {
     };
 
     this.modelCamera.position.z = 4;
-    this.modelScene.add(new HemisphereLight(0xfff6ec, 0xa99684, 1.75));
-    const key = new DirectionalLight(0xfff4e4, 2.1);
-    key.position.set(-3, 4, 5);
-    this.modelScene.add(key);
+    this.modelScene.add(new HemisphereLight(0xfffaf4, 0xb3a49a, 1.05));
+    const key = new DirectionalLight(0xfff4e4, 2.65);
+    key.position.set(-6, 4, 4);
+    const fill = new DirectionalLight(0xe2efff, 0.68);
+    fill.position.set(5, 1, 2);
+    this.modelScene.add(key, fill);
 
     this.target = new WebGLRenderTarget(1024, 1024, {
       samples: Math.min(4, this.renderer.capabilities.maxSamples),
@@ -113,10 +115,12 @@ export class CurtainRenderer {
       disposeCurtainModel(model);
       return;
     }
-    this.model = model;
-    this.modelScene.add(model);
+    this.model = mountCurtain(model);
+    this.modelScene.add(this.model);
+    // Only the original GLB receives the selected fabric.
     model.traverse((object) => {
       if (!(object instanceof Mesh)) return;
+      shapePleats(object.geometry);
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
         if (material instanceof MeshStandardMaterial) this.fabricMaterials.add(material);
@@ -145,32 +149,54 @@ export class CurtainRenderer {
       throw new Error('Curtain renderer is unavailable');
     }
     this.applyFabric(fabric);
+    this.material.uniforms['imageToRegion'].value.set(...matrix);
+    this.material.uniforms['offset'].value.set(transform.offsetX, transform.offsetY);
+    this.material.uniforms['scale'].value.set(transform.scaleX, transform.scaleY);
+    this.draw();
+  }
+
+  private draw(): void {
     if (this.projectionDirty) {
       this.renderer.setRenderTarget(this.target);
       this.renderer.render(this.modelScene, this.modelCamera);
       this.renderer.setRenderTarget(null);
       this.projectionDirty = false;
     }
-    this.material.uniforms['imageToRegion'].value.set(...matrix);
-    this.material.uniforms['offset'].value.set(transform.offsetX, transform.offsetY);
-    this.material.uniforms['scale'].value.set(transform.scaleX, transform.scaleY);
     this.renderer.render(this.composition, this.screen);
   }
 
   private applyFabric(fabric: PreviewFabric): void {
     if (this.appliedFabric === fabric) return;
-    const weave = fabric.weaveStrength > 0 ? (this.weaveTexture ??= createWeaveTexture()) : null;
+    if (!this.photos.has(fabric.textureUrl)) {
+      const image = new Image();
+      const texture = new Texture(image);
+      texture.colorSpace = SRGBColorSpace;
+      texture.flipY = false;
+      texture.wrapS = texture.wrapT = MirroredRepeatWrapping;
+      texture.repeat.set(2, 1.5);
+      this.photos.set(fabric.textureUrl, texture);
+      image.onload = () => {
+        if (this.disposed) return;
+        texture.needsUpdate = true;
+        if (this.appliedFabric === fabric) {
+          this.appliedFabric = null;
+          this.applyFabric(fabric);
+          if (!this.renderer.getContext().isContextLost()) this.draw();
+        }
+      };
+      image.src = fabric.textureUrl;
+    }
+    const cached = this.photos.get(fabric.textureUrl);
+    const photo = cached?.image.naturalWidth ? cached : null;
 
     for (const material of this.fabricMaterials) {
-      material.color.set(fabric.color);
+      material.color.set(photo ? 0xffffff : fabric.color);
       material.roughness = fabric.roughness;
       const previousMap = material.map;
       const previousBumpMap = material.bumpMap;
-      if (material.map === null || material.map === this.weaveTexture) material.map = weave;
-      if (material.bumpMap === null || material.bumpMap === this.weaveTexture) {
-        material.bumpMap = weave;
-        material.bumpScale = fabric.weaveStrength;
-      }
+      material.map = photo;
+      material.bumpMap = photo;
+      material.bumpScale = fabric.weaveStrength;
       if (previousMap !== material.map || previousBumpMap !== material.bumpMap) {
         material.needsUpdate = true;
       }
@@ -183,13 +209,14 @@ export class CurtainRenderer {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.weaveTexture) {
-      for (const material of this.fabricMaterials) {
-        if (material.map === this.weaveTexture) material.map = null;
-        if (material.bumpMap === this.weaveTexture) material.bumpMap = null;
-      }
-      this.weaveTexture.dispose();
+    for (const material of this.fabricMaterials) {
+      material.map = material.bumpMap = null;
     }
+    for (const photo of this.photos.values()) {
+      photo.image.onload = null;
+      photo.dispose();
+    }
+    this.photos.clear();
     this.fabricMaterials.clear();
     if (this.model) {
       this.model.removeFromParent();
@@ -204,25 +231,25 @@ export class CurtainRenderer {
   }
 }
 
-/** A small repeating weave tile that follows the model UVs. */
-function createWeaveTexture(): DataTexture {
-  const size = 8;
-  const pixels = new Uint8Array(size * size * 4);
-  const thread = [220, 245, 255, 239];
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const vertical = x < size / 2 === y < size / 2;
-      const shade = thread[(vertical ? x : y) % thread.length];
-      pixels.set([shade, shade, shade, 255], (y * size + x) * 4);
+/** The bundled GLB spans [-1, 1]. Keep the top fixed at the rings. */
+function shapePleats(geometry: BufferGeometry): void {
+  const colors = geometry.getAttribute('color');
+  const positions = geometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const z = positions.getZ(i);
+    const drop = (1 - y) / 2;
+    const drift = Math.sin(11 * x + 2 * drop) * 0.022 + Math.sin(19 * x - drop) * 0.012;
+    positions.setX(i, x + drift * Math.sin(Math.PI * drop) * (1 - x * x));
+    // A shallow scallop between hooks and a raised seam along the heading.
+    const recess = Math.max(0, Math.min(1, (0.045 - z) / 0.09));
+    positions.setY(i, y - 0.023 * recess * Math.exp(-drop * 22));
+    positions.setZ(i, z + 0.009 * Math.exp(-(((drop - 0.04) / 0.019) ** 2)));
+    if (colors) {
+      const shade = 1 - 0.44 * recess ** 2;
+      colors.setXYZ(i, colors.getX(i) * shade, colors.getY(i) * shade, colors.getZ(i) * shade);
     }
   }
-  const texture = new DataTexture(pixels, size, size);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(56, 56);
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
+  geometry.computeVertexNormals();
 }

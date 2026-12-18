@@ -92,7 +92,8 @@
   overflow: hidden;
   user-select: none;
 }
-.image-stage.selecting {
+.image-stage.selecting,
+.image-stage g {
   touch-action: none;
 }
 .curtain-overlay {
@@ -168,16 +169,18 @@
   accent-color: var(--primary);
 }
 .fabric-swatch {
-  width: 26px;
-  height: 26px;
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
   flex: none;
   border-radius: 4px;
   border: 1px solid rgba(24, 54, 72, 0.24);
 }
-.fabric-swatch.woven {
-  background-image:
-    repeating-linear-gradient(0deg, transparent 0 2px, #0002 2px 3px),
-    repeating-linear-gradient(90deg, transparent 0 2px, #fff3 2px 3px);
+.fabric-results {
+  display: grid;
+  gap: 6px;
+  max-height: 204px;
+  overflow-y: auto;
 }
 .image-stage + p,
 .image-stage + .actions {

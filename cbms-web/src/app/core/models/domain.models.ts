@@ -5,8 +5,6 @@ export interface CustomerAddress {
   customerId: string | null;
   type: 'RESIDENTIAL' | 'OFFICE';
   address: string;
-  latitude: number | null;
-  longitude: number | null;
   isActive: boolean;
 }
 export interface Customer {
@@ -26,8 +24,6 @@ export interface CustomerInput {
 export interface AddressInput {
   type: CustomerAddress['type'];
   address: string;
-  latitude: number | null;
-  longitude: number | null;
 }
 export interface Curtain {
   id: string;

@@ -93,8 +93,6 @@ class CurtainBusinessEntitiesTest {
         address.setCustomer(savedCustomer);
         address.setType(AddressType.RESIDENTIAL);
         address.setAddress("123 Duong 3/2, Can Tho");
-        address.setLatitude(10.0333);
-        address.setLongitude(105.7833);
         address.setIsActive(true);
         CustomerAddress savedAddress = customerAddressRepository.save(address);
 

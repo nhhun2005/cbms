@@ -33,6 +33,13 @@ describe('material editing integration', () => {
       TestBed.resetTestingModule();
     }
   });
+  it('accepts local fabric images but rejects paths outside the material directory', () => {
+    page.edit({ ...testMaterial, imageUrl: '/assets/material/HP35-1.jpg' });
+    const image = page.form.controls.imageUrl;
+    expect(image.valid).toBe(true);
+    image.setValue('/assets/material/../other.jpg');
+    expect(image.invalid).toBe(true);
+  });
   it('does not overwrite inventory with an old quantity when editing metadata', async () => {
     page.edit(testMaterial);
     page.form.controls.name.setValue('Tên mới');

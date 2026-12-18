@@ -12,8 +12,6 @@ export const testCustomer: Customer = {
       customerId: 'customer-test',
       type: 'RESIDENTIAL',
       address: 'Địa chỉ kiểm thử',
-      latitude: 10,
-      longitude: 105,
       isActive: true,
     },
     {
@@ -21,8 +19,6 @@ export const testCustomer: Customer = {
       customerId: 'customer-test',
       type: 'OFFICE',
       address: 'Địa chỉ ngừng dùng',
-      latitude: null,
-      longitude: null,
       isActive: false,
     },
   ],

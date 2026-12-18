@@ -57,14 +57,14 @@
           [style.width.px]="imageBox().width"
           [style.height.px]="imageBox().height"
         ></div>
-        @if (editing()) {
+        @if (canAdjust()) {
           <svg
             [attr.viewBox]="viewBox()"
             preserveAspectRatio="xMidYMid meet"
             aria-label="Vùng chọn bốn góc treo rèm"
-            aria-describedby="corner-instructions"
+            [attr.aria-describedby]="editing() ? 'corner-instructions' : null"
           >
-            @if (state.corners().length > 1) {
+            @if (editing() && state.corners().length > 1) {
               <polygon
                 [attr.points]="polygon()"
                 fill="var(--accent-wash)"
@@ -115,7 +115,15 @@
           </p>
         }
       }
+      @if (status() === 'READY') {
+        <p class="muted">Kéo các góc hoặc dùng phím mũi tên để chỉnh vùng treo ngay trên ảnh.</p>
+      }
       <div class="actions">
+        @if (status() === 'READY') {
+          <button type="button" class="secondary" (click)="showHandles.set(!showHandles())">
+            {{ showHandles() ? 'Ẩn các góc' : 'Hiện các góc' }}
+          </button>
+        }
         @if (editing()) {
           <button type="button" class="secondary" (click)="resetCorners()">Chọn lại bốn góc</button>
         }
@@ -153,25 +161,32 @@
           }
           @case ('READY') {
             <fieldset class="fabric-picker">
-              <legend>Chất liệu vải</legend>
-              @for (fabric of fabrics; track fabric.id) {
-                <label class="fabric-option">
-                  <input
-                    type="radio"
-                    name="preview-fabric"
-                    [value]="fabric.id"
-                    [checked]="selectedFabric().id === fabric.id"
-                    (change)="state.materialId.set(fabric.id)"
-                  />
-                  <span
-                    class="fabric-swatch"
-                    [class.woven]="fabric.weaveStrength > 0"
-                    [style.background-color]="fabric.color"
-                    aria-hidden="true"
-                  ></span>
-                  <span>{{ fabric.name }}</span>
-                </label>
-              }
+              <legend>Chất liệu vải · {{ selectedFabric().id }}</legend>
+              <input
+                #query
+                type="search"
+                aria-label="Tìm theo mã vải"
+                placeholder="Tìm theo mã vải"
+                [value]="search()"
+                (input)="search.set(query.value)"
+              />
+              <div class="fabric-results">
+                @for (fabric of filteredFabrics(); track fabric.id) {
+                  <label class="fabric-option">
+                    <input
+                      type="radio"
+                      name="preview-fabric"
+                      [value]="fabric.id"
+                      [checked]="selectedFabric().id === fabric.id"
+                      (change)="state.materialId.set(fabric.id)"
+                    />
+                    <img class="fabric-swatch" [src]="fabric.textureUrl" alt="" loading="lazy" />
+                    <span>{{ fabric.id }}</span>
+                  </label>
+                } @empty {
+                  <p role="status">Không tìm thấy mã vải.</p>
+                }
+              </div>
             </fieldset>
             <div class="curtain-controls">
               @for (control of controls; track control.key) {

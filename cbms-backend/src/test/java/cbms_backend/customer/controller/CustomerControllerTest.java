@@ -248,40 +248,8 @@ class CustomerControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/customers/{customerId}/addresses should return 201 when valid request with coordinates")
-    void addCustomerAddress_shouldReturn201_whenValidWithCoordinates() throws Exception {
-        UUID customerId = UUID.randomUUID();
-        UUID addressId = UUID.randomUUID();
-        CustomerAddressResponse response = new CustomerAddressResponse(
-                addressId,
-                customerId,
-                AddressType.RESIDENTIAL,
-                "123 Duong 3/2, Can Tho",
-                10.0299,
-                105.7706,
-                true
-        );
-
-        when(customerService.addCustomerAddress(eq(customerId), any(CreateCustomerAddressRequest.class)))
-                .thenReturn(ApiResponse.success(response, "Customer address added successfully"));
-
-        mockMvc.perform(post("/api/v1/customers/{customerId}/addresses", customerId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"123 Duong 3/2, Can Tho\", \"latitude\": 10.0299, \"longitude\": 105.7706}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.message").value("Customer address added successfully"))
-                .andExpect(jsonPath("$.data.id").value(addressId.toString()))
-                .andExpect(jsonPath("$.data.customerId").value(customerId.toString()))
-                .andExpect(jsonPath("$.data.type").value("RESIDENTIAL"))
-                .andExpect(jsonPath("$.data.address").value("123 Duong 3/2, Can Tho"))
-                .andExpect(jsonPath("$.data.latitude").value(10.0299))
-                .andExpect(jsonPath("$.data.longitude").value(105.7706))
-                .andExpect(jsonPath("$.data.isActive").value(true));
-    }
-
-    @Test
-    @DisplayName("POST /api/v1/customers/{customerId}/addresses should return 201 when coordinates are omitted")
-    void addCustomerAddress_shouldReturn201_whenCoordinatesOmitted() throws Exception {
+    @DisplayName("POST /api/v1/customers/{customerId}/addresses should return 201 with a valid address")
+    void addCustomerAddress_shouldReturn201_whenValid() throws Exception {
         UUID customerId = UUID.randomUUID();
         UUID addressId = UUID.randomUUID();
         CustomerAddressResponse response = new CustomerAddressResponse(
@@ -289,8 +257,6 @@ class CustomerControllerTest {
                 customerId,
                 AddressType.OFFICE,
                 "456 CMT8, Can Tho",
-                null,
-                null,
                 true
         );
 
@@ -303,8 +269,8 @@ class CustomerControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message").value("Customer address added successfully"))
                 .andExpect(jsonPath("$.data.type").value("OFFICE"))
-                .andExpect(jsonPath("$.data.latitude").doesNotExist())
-                .andExpect(jsonPath("$.data.longitude").doesNotExist())
+                .andExpect(jsonPath("$.data.latitude").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.longitude").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.isActive").value(true));
     }
 
@@ -346,44 +312,8 @@ class CustomerControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/customers/{customerId}/addresses should return 400 when latitude exceeds Google Maps range (> 90)")
-    void addCustomerAddress_shouldReturn400_whenLatitudeExceedsRange() throws Exception {
-        UUID customerId = UUID.randomUUID();
-
-        mockMvc.perform(post("/api/v1/customers/{customerId}/addresses", customerId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"123 Duong 3/2\", \"latitude\": 95.0, \"longitude\": 105.0}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Latitude must be between -90 and 90"));
-    }
-
-    @Test
-    @DisplayName("POST /api/v1/customers/{customerId}/addresses should return 400 when longitude exceeds Google Maps range (> 180)")
-    void addCustomerAddress_shouldReturn400_whenLongitudeExceedsRange() throws Exception {
-        UUID customerId = UUID.randomUUID();
-
-        mockMvc.perform(post("/api/v1/customers/{customerId}/addresses", customerId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"123 Duong 3/2\", \"latitude\": 10.0, \"longitude\": 185.0}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Longitude must be between -180 and 180"));
-    }
-
-    @Test
-    @DisplayName("POST /api/v1/customers/{customerId}/addresses should return 400 when only latitude is provided without longitude")
-    void addCustomerAddress_shouldReturn400_whenOnlyLatitudeProvided() throws Exception {
-        UUID customerId = UUID.randomUUID();
-
-        mockMvc.perform(post("/api/v1/customers/{customerId}/addresses", customerId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"123 Duong 3/2\", \"latitude\": 10.0}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Both latitude and longitude must be provided together"));
-    }
-
-    @Test
-    @DisplayName("PUT /api/v1/customers/{customerId}/addresses/{addressId} should return 200 when valid request with coordinates")
-    void updateCustomerAddress_shouldReturn200_whenValidWithCoordinates() throws Exception {
+    @DisplayName("PUT /api/v1/customers/{customerId}/addresses/{addressId} should return 200 when valid request")
+    void updateCustomerAddress_shouldReturn200_whenValid() throws Exception {
         UUID customerId = UUID.randomUUID();
         UUID addressId = UUID.randomUUID();
         CustomerAddressResponse response = new CustomerAddressResponse(
@@ -391,8 +321,6 @@ class CustomerControllerTest {
                 customerId,
                 AddressType.OFFICE,
                 "New Address, Can Tho",
-                10.1234,
-                105.5678,
                 true
         );
 
@@ -401,40 +329,12 @@ class CustomerControllerTest {
 
         mockMvc.perform(put("/api/v1/customers/{customerId}/addresses/{addressId}", customerId, addressId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"OFFICE\", \"address\": \"New Address, Can Tho\", \"latitude\": 10.1234, \"longitude\": 105.5678}"))
+                        .content("{\"type\": \"OFFICE\", \"address\": \"New Address, Can Tho\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Customer address updated successfully"))
                 .andExpect(jsonPath("$.data.id").value(addressId.toString()))
                 .andExpect(jsonPath("$.data.type").value("OFFICE"))
-                .andExpect(jsonPath("$.data.address").value("New Address, Can Tho"))
-                .andExpect(jsonPath("$.data.latitude").value(10.1234))
-                .andExpect(jsonPath("$.data.longitude").value(105.5678));
-    }
-
-    @Test
-    @DisplayName("PUT /api/v1/customers/{customerId}/addresses/{addressId} should return 200 when coordinates omitted")
-    void updateCustomerAddress_shouldReturn200_whenCoordinatesOmitted() throws Exception {
-        UUID customerId = UUID.randomUUID();
-        UUID addressId = UUID.randomUUID();
-        CustomerAddressResponse response = new CustomerAddressResponse(
-                addressId,
-                customerId,
-                AddressType.RESIDENTIAL,
-                "New Address Without Coords",
-                null,
-                null,
-                true
-        );
-
-        when(customerService.updateCustomerAddress(eq(customerId), eq(addressId), any(UpdateCustomerAddressRequest.class)))
-                .thenReturn(ApiResponse.success(response, "Customer address updated successfully"));
-
-        mockMvc.perform(put("/api/v1/customers/{customerId}/addresses/{addressId}", customerId, addressId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"New Address Without Coords\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Customer address updated successfully"))
-                .andExpect(jsonPath("$.data.latitude").doesNotExist());
+                .andExpect(jsonPath("$.data.address").value("New Address, Can Tho"));
     }
 
     @Test
@@ -447,45 +347,6 @@ class CustomerControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\": \"RESIDENTIAL\", \"address\": \"\"}"))
                 .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    @DisplayName("PUT /api/v1/customers/{customerId}/addresses/{addressId} should return 400 when latitude exceeds range")
-    void updateCustomerAddress_shouldReturn400_whenLatitudeExceedsRange() throws Exception {
-        UUID customerId = UUID.randomUUID();
-        UUID addressId = UUID.randomUUID();
-
-        mockMvc.perform(put("/api/v1/customers/{customerId}/addresses/{addressId}", customerId, addressId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"Valid address\", \"latitude\": 95.0, \"longitude\": 100.0}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Latitude must be between -90 and 90"));
-    }
-
-    @Test
-    @DisplayName("PUT /api/v1/customers/{customerId}/addresses/{addressId} should return 400 when longitude exceeds range")
-    void updateCustomerAddress_shouldReturn400_whenLongitudeExceedsRange() throws Exception {
-        UUID customerId = UUID.randomUUID();
-        UUID addressId = UUID.randomUUID();
-
-        mockMvc.perform(put("/api/v1/customers/{customerId}/addresses/{addressId}", customerId, addressId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"Valid address\", \"latitude\": 10.0, \"longitude\": 185.0}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Longitude must be between -180 and 180"));
-    }
-
-    @Test
-    @DisplayName("PUT /api/v1/customers/{customerId}/addresses/{addressId} should return 400 when only latitude provided")
-    void updateCustomerAddress_shouldReturn400_whenOnlyLatitudeProvided() throws Exception {
-        UUID customerId = UUID.randomUUID();
-        UUID addressId = UUID.randomUUID();
-
-        mockMvc.perform(put("/api/v1/customers/{customerId}/addresses/{addressId}", customerId, addressId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"RESIDENTIAL\", \"address\": \"Valid address\", \"latitude\": 10.0}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Both latitude and longitude must be provided together"));
     }
 
     @Test
@@ -530,8 +391,6 @@ class CustomerControllerTest {
                 customerId,
                 AddressType.RESIDENTIAL,
                 "Address, Can Tho",
-                10.0,
-                105.0,
                 false
         );
 
@@ -597,8 +456,6 @@ class CustomerControllerTest {
                 customerId,
                 AddressType.RESIDENTIAL,
                 "Address, Can Tho",
-                10.0,
-                105.0,
                 true
         );
 

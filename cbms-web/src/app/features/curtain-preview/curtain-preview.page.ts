@@ -16,7 +16,12 @@ import { PREVIEW_FABRICS } from './preview-fabrics';
 import { CurtainTransform, DEFAULT_TRANSFORM, PreviewState } from './preview-state.service';
 import type { CurtainRenderer as ThreeCurtainRenderer } from './rendering/curtain-renderer';
 import { inverseHomography } from './rendering/perspective.geometry';
-import { containedImageBounds, imageFileError, normalizedPoint } from './selection.geometry';
+import {
+  containedImageBounds,
+  imageFileError,
+  normalizedPoint,
+  type Point,
+} from './selection.geometry';
 
 type CurtainRenderer = Pick<ThreeCurtainRenderer, 'loadModel' | 'resize' | 'render' | 'dispose'>;
 type CurtainRendererConstructor = new (canvas: HTMLCanvasElement) => CurtainRenderer;
@@ -37,6 +42,10 @@ export class CurtainPreviewPage implements OnDestroy {
   readonly error = signal('');
   readonly status = this.state.status.asReadonly();
   readonly editing = computed(() => ['SELECTING_REGION', 'IMAGE_ERROR'].includes(this.status()));
+  readonly showHandles = signal(true);
+  readonly canAdjust = computed(
+    () => this.editing() || (this.status() === 'READY' && this.showHandles()),
+  );
   readonly steps = ['Chọn ảnh', 'Chọn vùng treo', 'Xem rèm 3D'];
   readonly activeStep = computed(() => (!this.state.imageUrl() ? 0 : this.editing() ? 1 : 2));
   readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
@@ -62,6 +71,11 @@ export class CurtainPreviewPage implements OnDestroy {
     return scale > 0 ? 22 / scale : 22;
   });
   readonly fabrics = PREVIEW_FABRICS;
+  readonly search = signal('');
+  readonly filteredFabrics = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    return this.fabrics.filter((fabric) => fabric.id.toLowerCase().includes(query));
+  });
   readonly selectedFabric = computed(
     () => this.fabrics.find((fabric) => fabric.id === this.state.materialId()) ?? this.fabrics[0],
   );
@@ -150,6 +164,8 @@ export class CurtainPreviewPage implements OnDestroy {
         throw error;
       }
       this.pendingPhoto = null;
+      this.search.set('');
+      this.showHandles.set(true);
       this.state.setImage(file, url, element.naturalWidth, element.naturalHeight);
     } catch {
       this.cancelPhoto();
@@ -159,7 +175,7 @@ export class CurtainPreviewPage implements OnDestroy {
   }
 
   pointerDown(event: PointerEvent, index?: number): void {
-    if (event.button !== 0 || !this.editing() || !event.isPrimary) return;
+    if (event.button !== 0 || !this.canAdjust() || !event.isPrimary) return;
     const bounds = this.bounds();
     if (!bounds) return;
     const point = normalizedPoint(event.clientX, event.clientY, bounds);
@@ -176,14 +192,17 @@ export class CurtainPreviewPage implements OnDestroy {
   }
 
   pointerMove(event: PointerEvent): void {
-    if (!this.editing() || !this.drag || this.drag.pointerId !== event.pointerId) return;
+    if (!this.canAdjust() || !this.drag || this.drag.pointerId !== event.pointerId) return;
     const bounds = this.bounds();
     if (!bounds) return;
     const point = normalizedPoint(event.clientX, event.clientY, bounds, true);
-    if (point)
-      this.state.corners.update((points) =>
-        points.map((p, i) => (i === this.drag?.index ? point : p)),
-      );
+    if (point) this.setCorner(this.drag.index, point);
+  }
+
+  private setCorner(index: number, point: Point): void {
+    const next = this.state.corners().map((p, i) => (i === index ? point : p));
+    // Keep the last valid projection while dragging across an opposite edge.
+    if (this.editing() || inverseHomography(next)) this.state.corners.set(next);
   }
 
   pointerUp(event: PointerEvent): void {
@@ -200,19 +219,14 @@ export class CurtainPreviewPage implements OnDestroy {
     };
     const direction = delta[event.key];
     const bounds = this.bounds();
-    if (!direction || !bounds || !this.editing()) return;
+    if (!direction || !bounds || !this.canAdjust()) return;
     event.preventDefault();
     const step = event.shiftKey ? 10 : 1;
-    this.state.corners.update((points) =>
-      points.map((p, i) =>
-        i !== index
-          ? p
-          : {
-              x: Math.max(0, Math.min(1, p.x + (direction[0] * step) / bounds.width)),
-              y: Math.max(0, Math.min(1, p.y + (direction[1] * step) / bounds.height)),
-            },
-      ),
-    );
+    const p = this.state.corners()[index];
+    this.setCorner(index, {
+      x: Math.max(0, Math.min(1, p.x + (direction[0] * step) / bounds.width)),
+      y: Math.max(0, Math.min(1, p.y + (direction[1] * step) / bounds.height)),
+    });
   }
 
   useSampleRegion(): void {

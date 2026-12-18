@@ -280,8 +280,8 @@ class CustomerServiceImplementTest {
     }
 
     @Test
-    @DisplayName("Should add customer address successfully when valid data with coordinates provided")
-    void addCustomerAddress_shouldAddAddressSuccessfully_whenValidDataWithCoordinates() {
+    @DisplayName("Should add customer address successfully for a residence")
+    void addCustomerAddress_shouldAddAddressSuccessfully_forResidence() {
         UUID customerId = UUID.randomUUID();
         CustomerInformation customer = new CustomerInformation();
         customer.setId(customerId);
@@ -290,9 +290,7 @@ class CustomerServiceImplementTest {
 
         CreateCustomerAddressRequest request = new CreateCustomerAddressRequest(
                 AddressType.RESIDENTIAL,
-                "123 Duong 3/2, Can Tho",
-                10.0299,
-                105.7706
+                "123 Duong 3/2, Can Tho"
         );
 
         when(customerRepository.findById(customerId)).thenReturn(Optional.of(customer));
@@ -311,8 +309,6 @@ class CustomerServiceImplementTest {
         assertEquals(customerId, response.getData().customerId());
         assertEquals(AddressType.RESIDENTIAL, response.getData().type());
         assertEquals("123 Duong 3/2, Can Tho", response.getData().address());
-        assertEquals(10.0299, response.getData().latitude());
-        assertEquals(105.7706, response.getData().longitude());
         assertTrue(response.getData().isActive());
 
         verify(customerRepository).findById(customerId);
@@ -320,8 +316,8 @@ class CustomerServiceImplementTest {
     }
 
     @Test
-    @DisplayName("Should add customer address successfully when coordinates are null")
-    void addCustomerAddress_shouldAddAddressSuccessfully_whenCoordinatesAreNull() {
+    @DisplayName("Should add customer address successfully for an office")
+    void addCustomerAddress_shouldAddAddressSuccessfully_forOffice() {
         UUID customerId = UUID.randomUUID();
         CustomerInformation customer = new CustomerInformation();
         customer.setId(customerId);
@@ -348,8 +344,6 @@ class CustomerServiceImplementTest {
         assertEquals(customerId, response.getData().customerId());
         assertEquals(AddressType.OFFICE, response.getData().type());
         assertEquals("456 CMT8, Can Tho", response.getData().address());
-        assertNull(response.getData().latitude());
-        assertNull(response.getData().longitude());
         assertTrue(response.getData().isActive());
     }
 
@@ -359,9 +353,7 @@ class CustomerServiceImplementTest {
         UUID customerId = UUID.randomUUID();
         CreateCustomerAddressRequest request = new CreateCustomerAddressRequest(
                 AddressType.RESIDENTIAL,
-                "123 Duong 3/2, Can Tho",
-                10.0299,
-                105.7706
+                "123 Duong 3/2, Can Tho"
         );
 
         when(customerRepository.findById(customerId)).thenReturn(Optional.empty());
@@ -391,9 +383,7 @@ class CustomerServiceImplementTest {
 
         UpdateCustomerAddressRequest request = new UpdateCustomerAddressRequest(
                 AddressType.OFFICE,
-                "New Updated Address",
-                10.1234,
-                105.5678
+                "New Updated Address"
         );
 
         when(customerRepository.existsById(customerId)).thenReturn(true);
@@ -406,8 +396,6 @@ class CustomerServiceImplementTest {
         assertEquals("Customer address updated successfully", response.getMessage());
         assertEquals(AddressType.OFFICE, response.getData().type());
         assertEquals("New Updated Address", response.getData().address());
-        assertEquals(10.1234, response.getData().latitude());
-        assertEquals(105.5678, response.getData().longitude());
         assertTrue(response.getData().isActive());
     }
 

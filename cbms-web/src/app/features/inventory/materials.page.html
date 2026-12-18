@@ -45,9 +45,12 @@
       </div>
       <div class="field">
         <label for="material-image">Đường dẫn ảnh</label
-        ><input id="material-image" type="url" formControlName="imageUrl" />
+        ><input id="material-image" type="text" inputmode="url" formControlName="imageUrl" />
         @if (form.controls.imageUrl.touched && form.controls.imageUrl.invalid) {
-          <small class="field-error">Dùng URL http/https, tối đa 500 ký tự.</small>
+          <small class="field-error"
+            >Dùng URL HTTP/HTTPS hoặc đường dẫn ảnh trong /assets/material/, tối đa 500 ký
+            tự.</small
+          >
         }
       </div>
       <div class="field full">

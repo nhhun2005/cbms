@@ -10,14 +10,8 @@ public record CustomerAddressResponse(
         UUID customerId,
         AddressType type,
         String address,
-        Double latitude,
-        Double longitude,
         Boolean isActive
 ) {
-    public CustomerAddressResponse(UUID id, AddressType type, String address, Double latitude, Double longitude, Boolean isActive) {
-        this(id, null, type, address, latitude, longitude, isActive);
-    }
-
     public static CustomerAddressResponse fromEntity(CustomerAddress customerAddress) {
         if (customerAddress == null) {
             return null;
@@ -27,8 +21,6 @@ public record CustomerAddressResponse(
                 customerAddress.getCustomer() != null ? customerAddress.getCustomer().getId() : null,
                 customerAddress.getType(),
                 customerAddress.getAddress(),
-                customerAddress.getLatitude(),
-                customerAddress.getLongitude(),
                 customerAddress.getIsActive()
         );
     }

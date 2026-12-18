@@ -2,6 +2,10 @@
   "name": "cbms-web",
   "version": "0.0.0",
   "scripts": {
+    "prestart": "node scripts/index-fabrics.mjs",
+    "prebuild": "node scripts/index-fabrics.mjs",
+    "prewatch": "node scripts/index-fabrics.mjs",
+    "pretest": "node scripts/index-fabrics.mjs",
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
