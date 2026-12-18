@@ -1,11 +1,12 @@
+import { ListPage } from '../../shared/paged-list';
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '../../core/api/api-client';
 import { Invoice, InvoiceRequest, Page } from '../../core/models/domain.models';
 @Injectable({ providedIn: 'root' })
 export class InvoiceApi {
   private readonly api = inject(ApiClient);
-  list() {
-    return this.api.get<Invoice[]>('/invoices');
+  list(page = 0, query = '') {
+    return this.api.get<ListPage<Invoice>>('/invoices/page', { page, query });
   }
   get(id: string) {
     return this.api.get<Invoice>(`/invoices/${id}`);

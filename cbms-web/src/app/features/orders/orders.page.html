@@ -47,8 +47,8 @@
                   <option value="">Tất cả khách hàng</option>
                   @for (c of customers(); track c.id) {
                     <option [value]="c.id">{{ c.name }} · {{ c.phone }}</option>
-                  }
-                </select>
+                  }</select
+                ><app-list-pager [list]="customerChoices" label="khách hàng" [append]="true" />
               </div>
             }
             @if (session.has('READ_EMPLOYEES')) {
@@ -57,9 +57,11 @@
                 <select id="order-user" formControlName="userId">
                   <option value="">Tất cả nhân viên</option>
                   @for (u of users(); track u.id) {
-                    <option [value]="u.id">{{ u.name }}{{ u.status === 'INACTIVE' ? ' (đã nghỉ)' : '' }}</option>
-                  }
-                </select>
+                    <option [value]="u.id">
+                      {{ u.name }}{{ u.status === 'INACTIVE' ? ' (đã nghỉ)' : '' }}
+                    </option>
+                  }</select
+                ><app-list-pager [list]="staffChoices" label="nhân viên" [append]="true" />
               </div>
             }
           </div>

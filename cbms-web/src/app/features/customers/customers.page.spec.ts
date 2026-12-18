@@ -38,7 +38,9 @@ describe('customer address integration', () => {
     request.flush({ data: { ...testCustomer.addresses[0], address: 'Địa chỉ đã sửa' } });
     await Promise.resolve();
     await Promise.resolve();
-    http.expectOne(`${base}/customers`).flush({ data: [testCustomer] });
+    http
+      .expectOne(`${base}/customers/page?page=0`)
+      .flush({ data: { content: [testCustomer], number: 0, totalPages: 1, totalElements: 1 } });
     await save;
     expect(page.addressOpen()).toBe(false);
   });
@@ -53,7 +55,9 @@ describe('customer address integration', () => {
     request.flush({ data: testCustomer.addresses[0] });
     await Promise.resolve();
     await Promise.resolve();
-    http.expectOne(`${base}/customers`).flush({ data: [testCustomer] });
+    http
+      .expectOne(`${base}/customers/page?page=0`)
+      .flush({ data: { content: [testCustomer], number: 0, totalPages: 1, totalElements: 1 } });
     await save;
   });
   it('requires a complete coordinate pair within the supported ranges', async () => {
@@ -77,7 +81,9 @@ describe('customer address integration', () => {
     request.flush({ data: testCustomer.addresses[0] });
     await Promise.resolve();
     await Promise.resolve();
-    http.expectOne(`${base}/customers`).flush({ data: [testCustomer] });
+    http
+      .expectOne(`${base}/customers/page?page=0`)
+      .flush({ data: { content: [testCustomer], number: 0, totalPages: 1, totalElements: 1 } });
     await save;
   });
 

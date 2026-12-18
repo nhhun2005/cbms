@@ -106,7 +106,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (m of visible(); track m.id) {
+          @for (m of materials(); track m.id) {
             <tr>
               <td>
                 <strong>{{ m.name }}</strong>
@@ -125,10 +125,8 @@
                     ><button
                       class="ghost"
                       (click)="remove(m)"
-                      [disabled]="busy() || usedMaterialIds().has(m.id)"
-                      [title]="
-                        usedMaterialIds().has(m.id) ? 'Vật tư đã có giao dịch kho' : 'Xóa vật tư'
-                      "
+                      [disabled]="busy() || m.used"
+                      [title]="m.used ? 'Vật tư đã có giao dịch kho' : 'Xóa vật tư'"
                     >
                       Xóa
                     </button>
@@ -140,21 +138,10 @@
         </tbody>
       </table>
     </div>
-    @if (!filtered().length) {
+    @if (!materials().length) {
       <p class="empty">Không có vật tư phù hợp.</p>
     }
-    <div class="pagination">
-      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
-        Trước</button
-      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} vật tư</span
-      ><button
-        class="secondary"
-        (click)="page.set(page() + 1)"
-        [disabled]="(page() + 1) * 15 >= filtered().length"
-      >
-        Sau
-      </button>
-    </div>
+    <app-list-pager [list]="list" label="vật tư" />
   }
 </section>
 

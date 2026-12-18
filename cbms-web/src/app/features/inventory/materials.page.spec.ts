@@ -42,10 +42,15 @@ describe('material editing integration', () => {
     expect(request.request.body.quantity).toBeNull();
     request.flush({ data: { ...testMaterial, name: 'Tên mới' } });
     await Promise.resolve();
-    http
-      .expectOne(`${base}/materials`)
-      .flush({ data: [{ ...testMaterial, name: 'Tên mới', quantity: 12 }] });
-    http.expectOne(`${base}/stock-movements/history`).flush({ data: [] });
+    http.expectOne(`${base}/materials/page?page=0`).flush({
+      data: {
+        content: [{ ...testMaterial, name: 'Tên mới', quantity: 12 }],
+        number: 0,
+        totalPages: 1,
+        totalElements: 1,
+      },
+    });
+    http.expectNone(`${base}/stock-movements/history`);
     await save;
     expect(page.materials()[0].quantity).toBe(12);
     expect(page.opened()).toBe(false);

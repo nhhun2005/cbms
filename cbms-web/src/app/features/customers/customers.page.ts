@@ -1,5 +1,6 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import { SessionService } from '../auth/session.service';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { Customer, CustomerAddress } from '../../core/models/domain.models';
@@ -10,7 +11,7 @@ import { CustomerApi } from './customer.api';
 
 @Component({
   selector: 'app-customers-page',
-  imports: [ReactiveFormsModule],
+  imports: [ListPager, ReactiveFormsModule],
   templateUrl: './customers.page.html',
 })
 export class CustomersPage implements OnInit {
@@ -18,7 +19,8 @@ export class CustomersPage implements OnInit {
   private readonly session = inject(SessionService);
   private readonly api = inject(CustomerApi);
   private readonly confirm = inject(ConfirmationService);
-  readonly customers = signal<Customer[]>([]);
+  readonly list = new PagedList((page, query) => this.api.list(page, query));
+  readonly customers = this.list.items;
   readonly selected = signal<Customer | null>(null);
   readonly opened = signal(false);
   readonly editing = signal<string | null>(null);
@@ -28,18 +30,6 @@ export class CustomersPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly success = signal('');
-  readonly query = signal('');
-  readonly page = signal(0);
-  readonly filtered = computed(() =>
-    this.customers().filter((c) =>
-      `${c.id} ${c.name} ${c.phone}`
-        .toLocaleLowerCase('vi')
-        .includes(this.query().toLocaleLowerCase('vi')),
-    ),
-  );
-  readonly visible = computed(() =>
-    this.filtered().slice(this.page() * 15, (this.page() + 1) * 15),
-  );
   readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
@@ -73,18 +63,16 @@ export class CustomersPage implements OnInit {
     void this.load();
   }
   search(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
-    this.page.set(0);
+    this.list.search(event);
   }
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set('');
     try {
-      const customers = await firstValueFrom(this.api.list());
-      this.customers.set(customers);
+      await this.list.load();
+      const customers = this.customers();
       const selected = this.selected();
       if (selected) this.selected.set(customers.find((c) => c.id === selected.id) ?? null);
-      this.page.set(Math.min(this.page(), Math.max(0, Math.ceil(this.filtered().length / 15) - 1)));
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {

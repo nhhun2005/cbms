@@ -1,3 +1,4 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -11,7 +12,7 @@ import { positiveNumber } from '../../shared/validators';
 
 @Component({
   selector: 'app-order-create',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ListPager, ReactiveFormsModule, RouterLink],
   templateUrl: './order-create.page.html',
 })
 export class OrderCreatePage implements OnInit {
@@ -19,17 +20,14 @@ export class OrderCreatePage implements OnInit {
   private readonly api = inject(OrderApi);
   readonly session = inject(SessionService);
   private readonly router = inject(Router);
-  readonly customers = signal<Customer[]>([]);
-  readonly customerId = signal('');
+  readonly choices = new PagedList((page, query) => this.customersApi.options(page, query));
+  readonly customers = this.choices.items;
+  readonly customer = signal<Customer | null>(null);
+  readonly loadingAddresses = signal(false);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
-  readonly addresses = computed(
-    () =>
-      this.customers()
-        .find((c) => c.id === this.customerId())
-        ?.addresses.filter((a) => a.isActive) ?? [],
-  );
+  readonly addresses = computed(() => this.customer()?.addresses.filter((a) => a.isActive) ?? []);
   readonly curtains = new FormArray([this.curtainForm()]);
   readonly form = new FormGroup({
     customerId: new FormControl('', { nonNullable: true, validators: Validators.required }),
@@ -43,16 +41,29 @@ export class OrderCreatePage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      this.customers.set(await firstValueFrom(this.customersApi.list()));
+      await this.choices.load(0);
+      if (this.form.controls.customerId.value) await this.customerChanged();
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
       this.loading.set(false);
     }
   }
-  customerChanged(): void {
-    this.customerId.set(this.form.controls.customerId.value);
-    this.form.controls.customerAddressId.setValue('');
+  async customerChanged(): Promise<void> {
+    const id = this.form.controls.customerId.value;
+    this.customer.set(null);
+    this.form.controls.customerAddressId.reset();
+    this.error.set('');
+    this.loadingAddresses.set(!!id);
+    if (!id) return;
+    try {
+      const customer = await firstValueFrom(this.customersApi.get(id));
+      if (id === this.form.controls.customerId.value) this.customer.set(customer);
+    } catch (e) {
+      if (id === this.form.controls.customerId.value) this.error.set(errorMessage(e));
+    } finally {
+      if (id === this.form.controls.customerId.value) this.loadingAddresses.set(false);
+    }
   }
   curtainForm() {
     return new FormGroup({

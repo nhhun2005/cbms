@@ -38,7 +38,9 @@ describe('order creation integration', () => {
   });
   it('sends the active customer address and curtain items while leaving creator attribution to the API', async () => {
     page.form.controls.customerId.setValue(testCustomer.id);
-    page.customerChanged();
+    const selected = page.customerChanged();
+    http.expectOne(`${base}/customers/${testCustomer.id}`).flush({ data: testCustomer });
+    await selected;
     expect(page.addresses().map((a) => a.id)).toEqual(['address-test']);
     page.form.controls.customerAddressId.setValue('address-test');
     page.curtains.at(0).setValue({ width: 2.4, height: 2.7 });
@@ -60,7 +62,9 @@ describe('order creation integration', () => {
   });
   it('blocks inactive addresses and zero dimensions before issuing a mutation', async () => {
     page.form.controls.customerId.setValue(testCustomer.id);
-    page.customerChanged();
+    const selected = page.customerChanged();
+    http.expectOne(`${base}/customers/${testCustomer.id}`).flush({ data: testCustomer });
+    await selected;
     page.form.controls.customerAddressId.setValue('inactive-address');
     page.curtains.at(0).setValue({ width: 0, height: 2 });
     await page.submit();

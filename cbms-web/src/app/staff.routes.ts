@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { areaGuard, authenticatedGuard } from './features/auth/auth.guards';
+import { areaGuard } from './features/auth/auth.guards';
 
 export const staffRoutes: Routes = [
   {
@@ -16,7 +16,6 @@ export const staffRoutes: Routes = [
   },
   {
     path: 'manage',
-    canActivate: [authenticatedGuard],
     canActivateChild: [areaGuard],
     loadComponent: () => import('./layouts/workspace.layout').then((m) => m.WorkspaceLayout),
     children: [
@@ -120,7 +119,6 @@ export const staffRoutes: Routes = [
   },
   {
     path: 'employee',
-    canActivate: [authenticatedGuard],
     canActivateChild: [areaGuard],
     loadComponent: () => import('./layouts/workspace.layout').then((m) => m.WorkspaceLayout),
     children: [

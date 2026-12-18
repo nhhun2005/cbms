@@ -14,16 +14,22 @@
 @if (loading()) {
   <p role="status">Đang tải hóa đơn…</p>
 }
-@if (canWrite() && eligibleOrders().length) {
+@if (canSelectOrder()) {
   <section class="card">
     <h2>Lập hóa đơn cho đơn hoàn thành</h2>
+    <label for="invoice-order-search">Tìm mã đơn hoặc tên khách hàng</label>
+    <input
+      id="invoice-order-search"
+      type="search"
+      (input)="orderChoice.reset(); choices.search($event)"
+    />
     <label for="invoice-order">Đơn hàng</label>
     <select id="invoice-order" [formControl]="orderChoice">
       <option value="">Chọn đơn chưa có hóa đơn</option>
       @for (order of eligibleOrders(); track order.id) {
         <option [value]="order.id">{{ orderName(order.id) }}</option>
-      }
-    </select>
+      }</select
+    ><app-list-pager [list]="choices" label="đơn hàng" [append]="true" />
     <button
       class="secondary"
       (click)="chooseOrder(orderChoice.value)"
@@ -186,7 +192,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (i of visible(); track i.id) {
+          @for (i of invoices(); track i.id) {
             <tr>
               <td>
                 <code [title]="i.id">{{ i.id.slice(0, 8) }}</code>
@@ -202,20 +208,9 @@
         </tbody>
       </table>
     </div>
-    @if (!filtered().length) {
+    @if (!invoices().length) {
       <p class="empty">Không có hóa đơn phù hợp.</p>
     }
-    <div class="pagination">
-      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
-        Trước</button
-      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} hóa đơn</span
-      ><button
-        class="secondary"
-        (click)="page.set(page() + 1)"
-        [disabled]="(page() + 1) * 15 >= filtered().length"
-      >
-        Sau
-      </button>
-    </div>
+    <app-list-pager [list]="list" label="hóa đơn" />
   }
 </section>

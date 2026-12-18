@@ -1,3 +1,4 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -12,7 +13,7 @@ import { InventoryApi } from './inventory.api';
 
 @Component({
   selector: 'app-materials-page',
-  imports: [ReactiveFormsModule, CurrencyPipe, DecimalPipe, RouterLink],
+  imports: [ListPager, ReactiveFormsModule, CurrencyPipe, DecimalPipe, RouterLink],
   templateUrl: './materials.page.html',
 })
 export class MaterialsPage implements OnInit {
@@ -22,8 +23,8 @@ export class MaterialsPage implements OnInit {
     () => this.session.managesOrders() && this.session.has('WRITE_INVENTORY'),
   );
   private readonly confirm = inject(ConfirmationService);
-  readonly materials = signal<Material[]>([]);
-  readonly usedMaterialIds = signal(new Set<string>());
+  readonly list = new PagedList((page, query) => this.api.materials(page, query));
+  readonly materials = this.list.items;
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -32,16 +33,6 @@ export class MaterialsPage implements OnInit {
   readonly selectedMaterial = signal<Material | null>(null);
   readonly opened = signal(false);
   readonly correction = signal<Material | null>(null);
-  readonly query = signal('');
-  readonly page = signal(0);
-  readonly filtered = computed(() =>
-    this.materials().filter((m) =>
-      `${m.name} ${m.id}`.toLocaleLowerCase('vi').includes(this.query().toLocaleLowerCase('vi')),
-    ),
-  );
-  readonly visible = computed(() =>
-    this.filtered().slice(this.page() * 15, (this.page() + 1) * 15),
-  );
   readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
@@ -73,13 +64,7 @@ export class MaterialsPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [materials, movements] = await Promise.all([
-        firstValueFrom(this.api.materials()),
-        firstValueFrom(this.api.history()),
-      ]);
-      this.materials.set(materials);
-      this.usedMaterialIds.set(new Set(movements.map((m) => m.materialId)));
-      this.page.set(Math.min(this.page(), Math.max(0, Math.ceil(this.filtered().length / 15) - 1)));
+      await this.list.load();
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -87,8 +72,7 @@ export class MaterialsPage implements OnInit {
     }
   }
   search(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
-    this.page.set(0);
+    this.list.search(event);
   }
   edit(material?: Material): void {
     if (!this.canEdit()) return;
@@ -178,7 +162,7 @@ export class MaterialsPage implements OnInit {
   }
   async remove(material: Material): Promise<void> {
     if (!this.canEdit()) return;
-    if (this.busy() || this.usedMaterialIds().has(material.id)) return;
+    if (this.busy() || material.used) return;
     if (
       !(await this.confirm.ask(
         'Xóa vật tư?',

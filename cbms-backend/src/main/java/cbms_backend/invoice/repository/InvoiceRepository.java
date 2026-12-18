@@ -12,6 +12,8 @@ import java.util.UUID;
 public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
     Optional<Invoice> findByOrderId(UUID orderId);
     boolean existsByOrderId(UUID orderId);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "customer")
     List<Invoice> findByCustomerId(UUID customerId);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "customer")
     List<Invoice> findAllByOrderByIssuedAtDesc();
 }

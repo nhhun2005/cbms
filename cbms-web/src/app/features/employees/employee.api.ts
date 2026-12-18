@@ -1,3 +1,4 @@
+import { ListPage } from '../../shared/paged-list';
 import { Injectable, inject } from '@angular/core';
 import { SessionService } from '../auth/session.service';
 import { ApiClient } from '../../core/api/api-client';
@@ -7,14 +8,14 @@ export class EmployeeApi {
   private readonly api = inject(ApiClient);
   private readonly session = inject(SessionService);
 
-  historyOptions() {
-    return this.session.can('employees') ? this.list() : this.assignable();
+  historyOptions(page = 0, query = '') {
+    return this.session.can('employees') ? this.list(page, query) : this.assignable(page, query);
   }
-  list() {
-    return this.api.get<User[]>('/users');
+  list(page = 0, query = '') {
+    return this.api.get<ListPage<User>>('/users/page', { page, query });
   }
-  assignable() {
-    return this.api.get<User[]>('/users/assignable');
+  assignable(page = 0, query = '') {
+    return this.api.get<ListPage<User>>('/users/assignable/page', { page, query });
   }
   updateOwnName(name: string, password: string) {
     return this.api.patch<null>('/auth/me/name', { name, password });

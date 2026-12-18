@@ -122,7 +122,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (u of filtered(); track u.id) {
+          @for (u of users(); track u.id) {
             <tr>
               <td>{{ u.name }}</td>
               <td>{{ u.phone }}</td>
@@ -154,10 +154,11 @@
         </tbody>
       </table>
     </div>
-    @if (!filtered().length) {
+    @if (!users().length) {
       <p class="empty">Không có nhân viên phù hợp.</p>
     }
   }
+  <app-list-pager [list]="list" label="nhân viên" />
 </section>
 @if (roleUser(); as user) {
   <section class="card">

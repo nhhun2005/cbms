@@ -1,16 +1,15 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { PagedList, ListPager } from '../../shared/paged-list';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { Assignment, Order, User } from '../../core/models/domain.models';
-import { errorMessage } from '../../core/error-message';
 import { SessionService } from '../auth/session.service';
 import { EmployeeApi } from '../employees/employee.api';
+import { User } from '../../core/models/domain.models';
 import { OrderApi } from '../orders/order.api';
 
 @Component({
   selector: 'app-assignments-page',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ListPager, ReactiveFormsModule, RouterLink],
   template: `<header class="page-header">
       <div>
         <h1>Phân công công việc</h1>
@@ -26,13 +25,11 @@ import { OrderApi } from '../orders/order.api';
             <option [value]="u.id">
               {{ u.name }}{{ u.status === 'INACTIVE' ? ' (đã nghỉ)' : '' }}
             </option>
-          }
-        </select>
+          }</select
+        ><app-list-pager [list]="staff" label="nhân viên" [append]="true" />
       </div>
     </section>
-    @if (error()) {
-      <p class="notice error" role="alert">{{ error() }}</p>
-    }
+
     <section class="card">
       <h2>Danh sách phân công</h2>
       @if (loading()) {
@@ -50,24 +47,24 @@ import { OrderApi } from '../orders/order.api';
               </tr>
             </thead>
             <tbody>
-              @for (row of rows(); track row.assignment.id) {
+              @for (row of rows(); track row.id) {
                 <tr>
                   <td>
-                    <code>{{ row.order.id.slice(0, 8) }}</code>
+                    <code>{{ row.orderId.slice(0, 8) }}</code>
                   </td>
-                  <td>{{ row.order.customer?.name }}</td>
-                  <td>{{ row.assignment.userName }}</td>
+                  <td>{{ row.customerName }}</td>
+                  <td>{{ row.userName }}</td>
                   <td>
                     {{
-                      row.assignment.role === 'CREATOR'
+                      row.role === 'CREATOR'
                         ? 'Tạo đơn'
-                        : row.assignment.role === 'SEWER'
+                        : row.role === 'SEWER'
                           ? 'May rèm'
                           : 'Lắp đặt'
                     }}
                   </td>
                   <td>
-                    <a class="button secondary" [routerLink]="['/manage/orders', row.order.id]"
+                    <a class="button secondary" [routerLink]="['/manage/orders', row.orderId]"
                       >Quản lý phân công</a
                     >
                   </td>
@@ -80,54 +77,30 @@ import { OrderApi } from '../orders/order.api';
           <p class="empty">Chưa có phân công phù hợp.</p>
         }
       }
+      <app-list-pager [list]="list" label="phân công" />
     </section>`,
 })
 export class AssignmentsPage implements OnInit {
   private readonly api = inject(OrderApi);
-  private readonly staffApi = inject(EmployeeApi);
   private readonly session = inject(SessionService);
-  readonly users = signal<(Pick<User, 'id' | 'name'> & Partial<Pick<User, 'status'>>)[]>([]);
-  readonly rows = signal<{ order: Order; assignment: Assignment }[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal('');
+  private readonly staffApi = inject(EmployeeApi);
+  readonly staff = new PagedList<Pick<User, 'id' | 'name'> & Partial<Pick<User, 'status'>>>(
+    (page, query) =>
+      this.session.has('READ_EMPLOYEES')
+        ? this.staffApi.historyOptions(page, query)
+        : this.api.assignedEmployees(page, query),
+  );
+  readonly list = new PagedList((page) => this.api.assignmentsPage(page, this.userId.value));
+  readonly users = this.staff.items;
+  readonly rows = this.list.items;
+  readonly loading = this.list.loading;
+  readonly error = this.list.error;
   readonly userId = new FormControl('', { nonNullable: true });
   ngOnInit(): void {
-    void this.load();
+    void this.staff.reload();
+    this.load();
   }
-  async load(): Promise<void> {
-    this.loading.set(true);
-    this.error.set('');
-    try {
-      const canReadStaff = this.session.has('READ_EMPLOYEES');
-      const [orders, users] = await Promise.all([
-        firstValueFrom(this.api.list({ userId: canReadStaff ? this.userId.value : undefined })),
-        canReadStaff ? firstValueFrom(this.staffApi.historyOptions()) : Promise.resolve([]),
-      ]);
-      this.users.set(
-        canReadStaff
-          ? users
-          : [
-              ...new Map(
-                orders
-                  .flatMap((order) => order.assignments)
-                  .map((assignment) => [
-                    assignment.userId,
-                    { id: assignment.userId, name: assignment.userName },
-                  ]),
-              ).values(),
-            ],
-      );
-      this.rows.set(
-        orders.flatMap((order) =>
-          order.assignments
-            .filter((a) => !this.userId.value || a.userId === this.userId.value)
-            .map((assignment) => ({ order, assignment })),
-        ),
-      );
-    } catch (e) {
-      this.error.set(errorMessage(e));
-    } finally {
-      this.loading.set(false);
-    }
+  load(): Promise<void> {
+    return this.list.reload();
   }
 }

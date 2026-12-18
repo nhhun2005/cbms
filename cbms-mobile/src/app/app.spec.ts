@@ -40,6 +40,30 @@ describe('Android staff entry', () => {
     expect(routes.find((r) => r.path === 'employee')?.canActivateChild).toHaveLength(1);
   });
 
+  it('checks the session once and loads a bounded work list on Android startup', async () => {
+    const harness = await RouterTestingHarness.create();
+    const http = TestBed.inject(HttpTestingController);
+    const navigation = harness.navigateByUrl('/');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const base = 'http://localhost:8080/api/v1';
+    http.expectOne(base + '/auth/me').flush({
+      data: {
+        id: 'worker',
+        name: 'An',
+        status: 'WORKING',
+        roles: ['Thợ may'],
+        permissions: ['READ_ORDERS'],
+      },
+    });
+    await navigation;
+    harness.detectChanges();
+    http.expectOne(base + '/orders/work?page=0').flush({
+      data: { content: [], number: 0, totalElements: 0, totalPages: 0 },
+    });
+    expect(TestBed.inject(Router).url).toBe('/employee/work');
+    http.verify();
+  });
+
   it('shows login for an expired session without a customer link', async () => {
     const harness = await RouterTestingHarness.create();
     const navigation = harness.navigateByUrl('/');

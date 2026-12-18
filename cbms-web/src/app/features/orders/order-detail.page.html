@@ -187,8 +187,8 @@
               <option value="">Chọn nhân viên</option>
               @for (u of eligibleUsers(); track u.id) {
                 <option [value]="u.id">{{ u.name }} · {{ u.phone }}</option>
-              }
-            </select>
+              }</select
+            ><app-list-pager [list]="choices" label="nhân viên" [append]="true" />
             @if (assignment.controls.userId.touched && assignment.controls.userId.invalid) {
               <small class="field-error">Vui lòng chọn nhân viên.</small>
             }

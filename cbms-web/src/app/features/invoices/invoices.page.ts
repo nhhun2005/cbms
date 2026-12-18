@@ -1,3 +1,4 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import {
   afterNextRender,
   Component,
@@ -13,7 +14,7 @@ import { ActivatedRoute } from '@angular/router';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { Invoice, InvoiceRequest, Order, Page } from '../../core/models/domain.models';
+import { Invoice, InvoiceRequest, Page } from '../../core/models/domain.models';
 import { errorMessage } from '../../core/error-message';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { nonNegativeNumber } from '../../shared/validators';
@@ -23,7 +24,7 @@ import { InvoiceApi } from './invoice.api';
 
 @Component({
   selector: 'app-invoices-page',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, DecimalPipe],
+  imports: [ListPager, ReactiveFormsModule, CurrencyPipe, DatePipe, DecimalPipe],
   templateUrl: './invoices.page.html',
 })
 export class InvoicesPage implements OnInit {
@@ -35,12 +36,14 @@ export class InvoicesPage implements OnInit {
   private readonly injector = inject(Injector);
   private readonly detailHeading = viewChild<ElementRef<HTMLHeadingElement>>('detailHeading');
   private readonly editorHeading = viewChild<ElementRef<HTMLHeadingElement>>('editorHeading');
+  readonly canSelectOrder = computed(() => this.canWrite() && this.session.has('READ_ORDERS'));
   readonly canWrite = computed(() => this.session.has('WRITE_INVOICES'));
-  readonly invoices = signal<Invoice[]>([]);
-  readonly orders = signal<Order[]>([]);
+  readonly list = new PagedList((page, query) => this.api.list(page, query));
+  readonly invoices = this.list.items;
+  readonly choices = new PagedList((page, query) => this.ordersApi.billable(page, query));
+  readonly orders = this.choices.items;
   readonly requests = signal<Page<InvoiceRequest> | null>(null);
   readonly requestPage = signal(0);
-  readonly page = signal(0);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -55,17 +58,6 @@ export class InvoicesPage implements OnInit {
   private initialOrderId: string | null = null;
   readonly editing = signal(false);
   readonly mode = signal<'discount' | 'custom'>('discount');
-  readonly query = signal('');
-  readonly filtered = computed(() =>
-    this.invoices().filter((i) =>
-      `${i.id} ${i.orderId} ${i.customerName} ${i.customerPhone}`
-        .toLocaleLowerCase('vi')
-        .includes(this.query().toLocaleLowerCase('vi')),
-    ),
-  );
-  readonly visible = computed(() =>
-    this.filtered().slice(this.page() * 15, (this.page() + 1) * 15),
-  );
   readonly discount = new FormControl(0, {
     nonNullable: true,
     validators: [Validators.required, Validators.min(0), Validators.max(100)],
@@ -82,24 +74,28 @@ export class InvoicesPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [invoices, orders, requests] = await Promise.all([
-        firstValueFrom(this.api.list()),
-        this.session.has('READ_ORDERS')
-          ? firstValueFrom(this.ordersApi.list({ status: 'COMPLETED' }))
-          : Promise.resolve([]),
+      const [, , requests] = await Promise.all([
+        this.list.load(),
+        this.canSelectOrder() ? this.choices.load(0) : Promise.resolve(),
         firstValueFrom(this.api.requests(this.requestPage())),
       ]);
-      this.invoices.set(invoices);
-      this.orders.set(orders);
+      const invoices = this.invoices();
       this.requests.set(requests);
       if (this.initialOrderId) {
         const orderId = this.initialOrderId;
         this.initialOrderId = null;
-        const invoice = invoices.find((item) => item.orderId === orderId);
+        let invoice = invoices.find((item) => item.orderId === orderId);
+        if (!invoice) {
+          const matches = await firstValueFrom(this.api.list(0, orderId));
+          invoice = matches.content.find((item) => item.orderId === orderId);
+        }
+        if (!invoice && this.canSelectOrder() && !this.orders().some((o) => o.id === orderId)) {
+          const match = await firstValueFrom(this.ordersApi.billable(0, orderId));
+          this.orders.update((rows) => [...rows, ...match.content.filter((o) => o.id === orderId)]);
+        }
         if (invoice) this.detail(invoice);
         else this.chooseOrder(orderId);
       }
-      this.page.set(Math.min(this.page(), Math.max(0, Math.ceil(this.filtered().length / 15) - 1)));
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -107,12 +103,13 @@ export class InvoicesPage implements OnInit {
     }
   }
   search(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
-    this.page.set(0);
+    this.list.search(event);
   }
   orderName(id: string): string {
     const order = this.orders().find((o) => o.id === id);
-    return `${id.slice(0, 8)} · ${order?.customer?.name ?? ''}`;
+    const customer =
+      order?.customerName ?? this.requests()?.content.find((r) => r.orderId === id)?.customerName;
+    return customer ? `${id.slice(0, 8)} · ${customer}` : id.slice(0, 8);
   }
   eligible(request: InvoiceRequest): boolean {
     return (
@@ -122,7 +119,10 @@ export class InvoicesPage implements OnInit {
     );
   }
   canEditInvoice(invoice: Invoice): boolean {
-    return this.canWrite() && this.invoices().some((item) => item.id === invoice.id);
+    return (
+      this.canWrite() &&
+      (this.selected()?.id === invoice.id || this.invoices().some((item) => item.id === invoice.id))
+    );
   }
   chooseRequest(request: InvoiceRequest): void {
     if (this.eligible(request)) this.chooseOrder(request.orderId);
@@ -160,8 +160,16 @@ export class InvoicesPage implements OnInit {
     afterNextRender(() => heading()?.nativeElement.focus(), { injector: this.injector });
   }
   async loadQueue(page: number): Promise<void> {
-    this.requestPage.set(page);
-    await this.load();
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      this.requests.set(await firstValueFrom(this.api.requests(page)));
+      this.requestPage.set(page);
+    } catch (e) {
+      this.error.set(errorMessage(e));
+    } finally {
+      this.loading.set(false);
+    }
   }
   async save(): Promise<void> {
     if (this.busy() || !this.canWrite()) return;

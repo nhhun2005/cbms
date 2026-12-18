@@ -1,5 +1,6 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import { SessionService } from '../auth/session.service';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { Supplier } from '../../core/models/domain.models';
@@ -9,11 +10,12 @@ import { ConfirmationService } from '../../shared/confirmation.service';
 import { nonBlank } from '../../shared/validators';
 
 // Keep the same dot-separated local part and DNS labels as Supplier.CONTACT_PATTERN.
-const supplierContact = /^(?:0[0-9]{9}|(?=[^@]{1,64}@)[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63})$/;
+const supplierContact =
+  /^(?:0[0-9]{9}|(?=[^@]{1,64}@)[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63})$/;
 
 @Component({
   selector: 'app-suppliers-page',
-  imports: [ReactiveFormsModule],
+  imports: [ListPager, ReactiveFormsModule],
   template: `<header class="page-header">
       <div>
         <h1>Nhà cung cấp</h1>
@@ -75,7 +77,7 @@ const supplierContact = /^(?:0[0-9]{9}|(?=[^@]{1,64}@)[a-zA-Z0-9_%+-]+(?:\.[a-zA
               </tr>
             </thead>
             <tbody>
-              @for (s of filtered(); track s.id) {
+              @for (s of suppliers(); track s.id) {
                 <tr>
                   <td>{{ s.name }}</td>
                   <td>{{ s.contact }}</td>
@@ -91,12 +93,8 @@ const supplierContact = /^(?:0[0-9]{9}|(?=[^@]{1,64}@)[a-zA-Z0-9_%+-]+(?:\.[a-zA
                       ><button
                         class="ghost"
                         (click)="remove(s)"
-                        [disabled]="!canWrite() || busy() || usedSupplierIds().has(s.id)"
-                        [title]="
-                          usedSupplierIds().has(s.id)
-                            ? 'Nhà cung cấp đã có giao dịch'
-                            : 'Xóa nhà cung cấp'
-                        "
+                        [disabled]="!canWrite() || busy() || s.used"
+                        [title]="s.used ? 'Nhà cung cấp đã có giao dịch' : 'Xóa nhà cung cấp'"
                       >
                         Xóa
                       </button>
@@ -107,10 +105,11 @@ const supplierContact = /^(?:0[0-9]{9}|(?=[^@]{1,64}@)[a-zA-Z0-9_%+-]+(?:\.[a-zA
             </tbody>
           </table>
         </div>
-        @if (!filtered().length) {
+        @if (!suppliers().length) {
           <p class="empty">Không có nhà cung cấp phù hợp.</p>
         }
       }
+      <app-list-pager [list]="list" label="nhà cung cấp" />
     </section>
     @if (selectedSupplier(); as supplier) {
       <section class="card">
@@ -130,8 +129,8 @@ export class SuppliersPage implements OnInit {
   private readonly session = inject(SessionService);
   private readonly api = inject(InventoryApi);
   private readonly confirm = inject(ConfirmationService);
-  readonly suppliers = signal<Supplier[]>([]);
-  readonly usedSupplierIds = signal(new Set<string>());
+  readonly list = new PagedList((page, query) => this.api.suppliers(page, query));
+  readonly suppliers = this.list.items;
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -139,14 +138,6 @@ export class SuppliersPage implements OnInit {
   readonly opened = signal(false);
   readonly editing = signal<string | null>(null);
   readonly selectedSupplier = signal<Supplier | null>(null);
-  readonly query = signal('');
-  readonly filtered = computed(() =>
-    this.suppliers().filter((s) =>
-      `${s.name} ${s.contact}`
-        .toLocaleLowerCase('vi')
-        .includes(this.query().toLocaleLowerCase('vi')),
-    ),
-  );
   readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
@@ -165,20 +156,13 @@ export class SuppliersPage implements OnInit {
     void this.load();
   }
   search(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
+    this.list.search(event);
   }
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [suppliers, movements] = await Promise.all([
-        firstValueFrom(this.api.suppliers()),
-        this.session.can('inventory') ? firstValueFrom(this.api.history()) : Promise.resolve([]),
-      ]);
-      this.suppliers.set(suppliers);
-      this.usedSupplierIds.set(
-        new Set(movements.flatMap((m) => (m.supplierId ? [m.supplierId] : []))),
-      );
+      await this.list.load();
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -216,7 +200,7 @@ export class SuppliersPage implements OnInit {
     }
   }
   async remove(s: Supplier): Promise<void> {
-    if (this.busy() || this.usedSupplierIds().has(s.id)) return;
+    if (this.busy() || s.used) return;
     if (
       !(await this.confirm.ask(
         'Xóa nhà cung cấp?',

@@ -1,3 +1,4 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -23,7 +24,14 @@ import {
 
 @Component({
   selector: 'app-order-detail',
-  imports: [DatePipe, DecimalPipe, RouterLink, ReactiveFormsModule, StatusBadgeComponent],
+  imports: [
+    ListPager,
+    DatePipe,
+    DecimalPipe,
+    RouterLink,
+    ReactiveFormsModule,
+    StatusBadgeComponent,
+  ],
   templateUrl: './order-detail.page.html',
 })
 export class OrderDetailPage implements OnInit {
@@ -39,7 +47,8 @@ export class OrderDetailPage implements OnInit {
   readonly canAssign = computed(() => this.canManage() && this.session.has('READ_EMPLOYEES'));
   readonly canOpenInvoice = computed(() => !this.employee && this.session.can('invoices'));
   readonly order = signal<Order | null>(null);
-  readonly users = signal<User[]>([]);
+  readonly choices = new PagedList((page, query) => this.staffApi.assignable(page, query));
+  readonly users = this.choices.items;
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
@@ -96,14 +105,14 @@ export class OrderDetailPage implements OnInit {
       }
       this.order.set(order);
       this.addressControl.setValue(order.customerAddress?.id ?? '');
-      const [users, deletable] = await Promise.all([
-        this.canAssign() ? firstValueFrom(this.staffApi.assignable()) : Promise.resolve([]),
+      const [, deletable] = await Promise.all([
+        this.canAssign() ? this.choices.load(0) : Promise.resolve([]),
         this.canManage() && order.status === 'ORDERED'
           ? firstValueFrom(this.api.deletionEligibility(order.id))
           : Promise.resolve(false),
       ]);
       if (version !== this.requestVersion) return;
-      this.users.set(users);
+      if (!this.canAssign()) this.users.set([]);
       this.deletable.set(deletable);
     } catch (e) {
       if (version === this.requestVersion) this.error.set(errorMessage(e));

@@ -94,10 +94,13 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     @Query("""
         SELECT DISTINCT o FROM Order o
-        LEFT JOIN o.assignments a
+        JOIN FETCH o.customer LEFT JOIN FETCH o.customerAddress
+        LEFT JOIN FETCH o.assignments items LEFT JOIN FETCH items.user
         WHERE (:status IS NULL OR o.status = :status)
           AND (:customerId IS NULL OR o.customer.id = :customerId)
-          AND (:userId IS NULL OR a.user.id = :userId)
+          AND (:userId IS NULL OR EXISTS (
+              SELECT 1 FROM OrderAssignment a WHERE a.order = o AND a.user.id = :userId
+          ))
         ORDER BY o.createdAt DESC
     """)
     List<Order> findOrdersWithFilters(
@@ -107,8 +110,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     );
 
     @Query("""
-        SELECT DISTINCT o FROM Order o JOIN o.assignments a
-        WHERE a.user.id = :workerId AND a.role IN :workRoles
+        SELECT DISTINCT o FROM Order o
+        JOIN FETCH o.customer LEFT JOIN FETCH o.customerAddress
+        LEFT JOIN FETCH o.assignments items LEFT JOIN FETCH items.user
+        WHERE EXISTS (SELECT 1 FROM OrderAssignment a
+                      WHERE a.order = o AND a.user.id = :workerId AND a.role IN :workRoles)
           AND (:status IS NULL OR o.status = :status)
           AND (:customerId IS NULL OR o.customer.id = :customerId)
         ORDER BY o.createdAt DESC

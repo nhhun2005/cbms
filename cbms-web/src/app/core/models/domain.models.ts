@@ -84,6 +84,7 @@ export interface Invitation {
   expiresAt: string;
 }
 export interface Material {
+  used?: boolean;
   id: string;
   name: string;
   description: string | null;
@@ -102,11 +103,13 @@ export interface MaterialInput {
   imageUrl: string | null;
 }
 export interface Supplier {
+  used?: boolean;
   id: string;
   name: string;
   contact: string;
 }
 export interface Movement {
+  closedOrder?: boolean;
   id: string;
   materialId: string;
   materialName: string;
@@ -134,6 +137,7 @@ export interface Invoice {
   issuedAt: string;
 }
 export interface InvoiceRequest {
+  customerName?: string;
   id: string | null;
   orderId: string;
   requestedAt: string | null;

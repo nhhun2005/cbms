@@ -1,9 +1,7 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { PagedList, ListPager } from '../../shared/paged-list';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { Order } from '../../core/models/domain.models';
-import { errorMessage } from '../../core/error-message';
 import { SessionService } from '../auth/session.service';
 import { staffKinds } from '../auth/access-policy';
 import { OrderApi } from '../orders/order.api';
@@ -11,7 +9,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 
 @Component({
   selector: 'app-work-page',
-  imports: [RouterLink, DatePipe, StatusBadgeComponent],
+  imports: [ListPager, RouterLink, DatePipe, StatusBadgeComponent],
   template: `<header class="page-header">
       <div>
         <h1>{{ title() }}</h1>
@@ -19,8 +17,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
       </div>
     </header>
     @if (error()) {
-      <div class="notice error" role="alert">
-        {{ error() }}
+      <div>
         <button class="secondary" (click)="load()" [disabled]="loading()">Tải lại</button>
       </div>
     }
@@ -35,14 +32,14 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
           <article class="job">
             <div class="actions spaced">
               <h3>
-                <code>{{ o.id.slice(0, 8) }}</code> · {{ o.customer?.name }}
+                <code>{{ o.id.slice(0, 8) }}</code> · {{ o.customerName }}
               </h3>
               <app-status-badge [status]="o.status" />
             </div>
             <hr class="divider" />
-            <p>{{ o.curtains.length }} hạng mục rèm</p>
+            <p>{{ o.curtainCount }} hạng mục rèm</p>
             @if (installer()) {
-              <p>Địa chỉ: {{ o.customerAddress?.address ?? 'Chưa có địa chỉ' }}</p>
+              <p>Địa chỉ: {{ o.address ?? 'Chưa có địa chỉ' }}</p>
             }
             <div class="actions spaced">
               <p class="muted">Ngày tạo: {{ o.createdAt | date: 'dd/MM/yyyy' : '+0700' }}</p>
@@ -50,8 +47,9 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
             </div>
           </article>
         }
-        <p class="muted">Tổng cộng {{ orders().length }} đơn hàng</p>
+        <p class="muted">Tổng cộng {{ list.total() }} đơn hàng</p>
       }
+      <app-list-pager [list]="list" label="đơn hàng" />
     </section>`,
   styles: [
     `
@@ -74,9 +72,10 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 export class WorkPage implements OnInit {
   private readonly api = inject(OrderApi);
   readonly session = inject(SessionService);
-  readonly orders = signal<Order[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal('');
+  readonly list = new PagedList((page) => this.api.work(page));
+  readonly orders = this.list.items;
+  readonly loading = this.list.loading;
+  readonly error = this.list.error;
   readonly installer = computed(() =>
     staffKinds(this.session.user()?.roles ?? []).includes('installer'),
   );
@@ -86,20 +85,7 @@ export class WorkPage implements OnInit {
   ngOnInit(): void {
     void this.load();
   }
-  async load(): Promise<void> {
-    this.loading.set(true);
-    this.error.set('');
-    try {
-      const id = this.session.user()?.id;
-      if (!id) throw new Error('no session');
-      const orders = await firstValueFrom(this.api.list({ userId: id }));
-      this.orders.set(
-        orders.filter((o) => o.assignments.some((a) => a.userId === id && a.role !== 'CREATOR')),
-      );
-    } catch (e) {
-      this.error.set(errorMessage(e));
-    } finally {
-      this.loading.set(false);
-    }
+  load(): void {
+    void this.list.navigate(0);
   }
 }

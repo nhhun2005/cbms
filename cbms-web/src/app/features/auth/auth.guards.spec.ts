@@ -11,7 +11,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { environment } from '../../../environments/environment';
-import { areaGuard, authenticatedGuard } from './auth.guards';
+import { areaGuard } from './auth.guards';
 @Component({ template: '' })
 class GuardTestPage {}
 describe('authenticated route guards', () => {
@@ -37,7 +37,7 @@ describe('authenticated route guards', () => {
   });
   it('redirects anonymous users and retains a local return URL', async () => {
     const result = TestBed.runInInjectionContext(() =>
-      authenticatedGuard(new ActivatedRouteSnapshot(), state),
+      areaGuard(new ActivatedRouteSnapshot(), state),
     );
     http
       .expectOne(`${base}/auth/me`)

@@ -84,7 +84,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (c of visible(); track c.id) {
+          @for (c of customers(); track c.id) {
             <tr>
               <td>
                 <code [title]="c.id">{{ c.id.slice(0, 8) }}</code>
@@ -107,21 +107,10 @@
         </tbody>
       </table>
     </div>
-    @if (!filtered().length) {
+    @if (!customers().length) {
       <p class="empty">Không có khách hàng phù hợp.</p>
     }
-    <div class="pagination">
-      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
-        Trước</button
-      ><span>Trang {{ page() + 1 }} · {{ filtered().length }} khách hàng</span
-      ><button
-        class="secondary"
-        (click)="page.set(page() + 1)"
-        [disabled]="(page() + 1) * 15 >= filtered().length"
-      >
-        Sau
-      </button>
-    </div>
+    <app-list-pager [list]="list" label="khách hàng" />
   }
 </section>
 @if (selected(); as c) {

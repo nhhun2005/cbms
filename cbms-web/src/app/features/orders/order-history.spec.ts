@@ -43,12 +43,24 @@ describe('staff filters for order history', () => {
           ? { id: 'retired', name: 'An', status: 'INACTIVE' }
           : { id: 'working', name: 'Bình', status: 'WORKING' };
       const filters = orders.loadFilters();
-      http.expectOne(base + endpoint).flush({ data: [employee] });
+      http
+        .expectOne(base + endpoint + '/page?page=0')
+        .flush({ data: { content: [employee], number: 0, totalElements: 1, totalPages: 1 } });
       await filters;
       expect(orders.users()[0].id).toBe(employee.id);
+      assignments.ngOnInit();
+      http
+        .expectOne(base + '/orders/assignments/page?page=0')
+        .flush({ data: { content: [], number: 0, totalElements: 0, totalPages: 0 } });
+      http
+        .expectOne(base + endpoint + '/page?page=0')
+        .flush({ data: { content: [employee], number: 0, totalElements: 1, totalPages: 1 } });
+      await Promise.resolve();
+      assignments.userId.setValue(employee.id);
       const load = assignments.load();
-      http.expectOne(base + '/orders').flush({ data: [] });
-      http.expectOne(base + endpoint).flush({ data: [employee] });
+      http
+        .expectOne(base + '/orders/assignments/page?page=0&userId=' + employee.id)
+        .flush({ data: { content: [], number: 0, totalElements: 0, totalPages: 0 } });
       await load;
       expect(assignments.users()[0].id).toBe(employee.id);
     });

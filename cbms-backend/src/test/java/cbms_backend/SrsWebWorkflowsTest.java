@@ -21,6 +21,7 @@ import org.springframework.web.context.WebApplicationContext;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Set;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -116,6 +117,62 @@ class SrsWebWorkflowsTest {
     }
 
     @Test
+    void pagesBoundQueriesAndKeepAssignmentsAndWorkScoped() throws Exception {
+        var owner = staff("Chủ tiệm");
+        var sewer = staff("Thợ may");
+        var installer = staff("Thợ lắp đặt");
+        var stats = entityManager.getEntityManagerFactory()
+                .unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean enabled = stats.isStatisticsEnabled();
+        try {
+            stats.setStatisticsEnabled(true);
+            for (int n = 0; n < 21; n++) {
+                var customer = customer();
+                var id = order(customer, "COMPLETED", "2096-01-01 00:00:00+07");
+                assign(id, sewer.id(), "SEWER");
+                assign(id, installer.id(), "INSTALLER");
+                jdbc.sql("insert into invoice_requests(order_id) values (:id)").param("id", id).update();
+                if (n != 0) {
+                    jdbc.sql("insert into invoices(order_id, customer_id, subtotal, tax_rate, total) values (:id,:c,1,0,1)")
+                            .param("id", id).param("c", customer.id()).update();
+                }
+            }
+            entityManager.clear();
+            for (String path : List.of("/orders/assignments/page", "/invoices/page", "/invoice-requests",
+                    "/customers/page", "/orders/work")) {
+                long before = stats.getPrepareStatementCount();
+                mvc.perform(get(BASE + path).session(path.equals("/orders/work") ? sewer.session() : owner.session())
+                                .param("size", "15"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.content.length()").value(15))
+                        .andExpect(jsonPath("$.data.content[0].curtains").doesNotExist());
+                long statements = stats.getPrepareStatementCount() - before;
+                org.junit.jupiter.api.Assertions.assertTrue(statements > 0 && statements <= 6,
+                        path + " executed " + statements + " statements");
+            }
+            mvc.perform(get(BASE + "/orders/assignments/page").session(owner.session())
+                            .param("userId", sewer.id().toString()).param("page", "1"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(21))
+                    .andExpect(jsonPath("$.data.content.length()").value(6))
+                    .andExpect(jsonPath("$.data.content[0].role").value("SEWER"));
+            mvc.perform(get(BASE + "/orders/work").session(sewer.session()).param("userId", installer.id().toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(21))
+                    .andExpect(jsonPath("$.data.content[0].address").isEmpty());
+            mvc.perform(get(BASE + "/orders/stock-options").session(sewer.session()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+            for (String path : List.of("/orders/assignments/page", "/orders/assignments/employees",
+                    "/orders/billable", "/users/assignable/page", "/invoices/page", "/suppliers/page")) {
+                mvc.perform(get(BASE + path).session(sewer.session())).andExpect(status().isForbidden());
+            }
+            mvc.perform(get(BASE + "/orders/assignments/page").session(owner.session()).param("size", "101"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(get(BASE + "/customers/page").session(owner.session()).param("page", "-1"))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            stats.setStatisticsEnabled(enabled);
+        }
+    }
+
+    @Test
     void orderPageAndDashboardRespectStaffScopeAndReturnSummaries() throws Exception {
         var owner = staff("Chủ tiệm");
         var sewer = staff("Thợ may");
@@ -136,6 +193,14 @@ class SrsWebWorkflowsTest {
                 values (:order, :customer, 1, 0, 1)
                 """).param("order", completed).param("customer", customer.id()).update();
 
+        mvc.perform(get(BASE + "/customers/options").session(owner.session()).param("query", customer.phone()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].id").value(customer.id().toString()))
+                .andExpect(jsonPath("$.data.content[0].addresses").doesNotExist());
+        mvc.perform(get(BASE + "/orders/billable").session(owner.session()).param("query", completed.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+        mvc.perform(get(BASE + "/orders/stock-options").session(sewer.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(oldest.toString()));
         mvc.perform(get(BASE + "/orders/page").session(owner.session())
                         .param("customerId", customer.id().toString()).param("size", "1").param("page", "2"))
                 .andExpect(status().isOk())
@@ -277,6 +342,17 @@ class SrsWebWorkflowsTest {
                         .param("supplierId", supplier.toString()).param("from", "2000-01-01T00:00:00Z"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(id))
                 .andExpect(jsonPath("$.data[0].voidedAt").isNotEmpty());
+        mvc.perform(get(BASE + "/stock-movements/history/page").session(owner.session())
+                        .param("supplierId", supplier.toString()).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].voidedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.content[0].currentMaterialQuantity").value(10));
+        mvc.perform(get(BASE + "/materials/page").session(owner.session()).param("query", material.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].used").value(true));
+        mvc.perform(get(BASE + "/suppliers/page").session(owner.session())
+                        .param("query", jdbc.sql("select name from suppliers where id=:id")
+                                .param("id", supplier).query(String.class).single()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].used").value(true));
         mvc.perform(delete(BASE + "/suppliers/{id}", supplier).session(owner.session()).with(csrf()))
                 .andExpect(status().isConflict());
     }

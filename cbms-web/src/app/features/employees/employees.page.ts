@@ -1,3 +1,4 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -11,13 +12,14 @@ import { EmployeeApi } from './employee.api';
 
 @Component({
   selector: 'app-employees-page',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ListPager, ReactiveFormsModule, DatePipe],
   templateUrl: './employees.page.html',
 })
 export class EmployeesPage implements OnInit {
   private readonly api = inject(EmployeeApi);
   private readonly confirm = inject(ConfirmationService);
-  readonly users = signal<User[]>([]);
+  readonly list = new PagedList((page, query) => this.api.list(page, query));
+  readonly users = this.list.items;
   readonly session = inject(SessionService);
   readonly canManageStaff = computed(() => this.session.has('WRITE_EMPLOYEES'));
   readonly canAssignRoles = computed(() => this.session.has('WRITE_ACCESS_CONTROL'));
@@ -28,14 +30,8 @@ export class EmployeesPage implements OnInit {
   readonly success = signal('');
   readonly inviteOpen = signal(false);
   readonly invitation = signal<Invitation | null>(null);
-  readonly query = signal('');
   readonly editing = signal<User | null>(null);
   readonly roleUser = signal<User | null>(null);
-  readonly filtered = computed(() =>
-    this.users().filter((u) =>
-      `${u.name} ${u.phone}`.toLocaleLowerCase('vi').includes(this.query().toLocaleLowerCase('vi')),
-    ),
-  );
   readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
@@ -62,19 +58,19 @@ export class EmployeesPage implements OnInit {
     void this.load();
   }
   search(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
+    this.list.search(event);
   }
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [users, roles] = await Promise.all([
-        firstValueFrom(this.api.list()),
+      const [, roles] = await Promise.all([
+        this.list.load(),
         this.canManageStaff() || this.canAssignRoles()
           ? firstValueFrom(this.api.roleOptions())
           : Promise.resolve([]),
       ]);
-      this.users.set(users);
+      const users = this.users();
       this.roles.set(roles);
       const selected = this.roleUser();
       if (selected) this.roleUser.set(users.find((u) => u.id === selected.id) ?? null);

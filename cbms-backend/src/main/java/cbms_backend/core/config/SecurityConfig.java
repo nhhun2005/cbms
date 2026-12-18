@@ -89,6 +89,8 @@ public class SecurityConfig {
                         .requestMatchers(read("/customers")).access(permission("READ_CUSTOMERS", MANAGER))
                         .requestMatchers(group("/customers")).access(permission("WRITE_CUSTOMERS", MANAGER))
                         .requestMatchers(readAt("/orders/{id}/assignments"),
+                                readAt("/orders/assignments/page"), readAt("/orders/assignments/employees"),
+                                readAt("/orders/billable"),
                                 readAt("/orders/{id}/deletable"),
                                 readAt("/orders/assignments/user/{userId}"))
                                 .access(permission("READ_ORDERS", MANAGER))
@@ -104,7 +106,7 @@ public class SecurityConfig {
                                 readAt("/invoice-requests/pending-count"))
                                 .access(permission("READ_INVOICES", MANAGER))
                         .requestMatchers(group("/invoices")).access(permission("WRITE_INVOICES", MANAGER))
-                        .requestMatchers(readAt("/users/assignable")).access(permission("READ_EMPLOYEES", MANAGER))
+                        .requestMatchers(readAt("/users/assignable"), readAt("/users/assignable/page")).access(permission("READ_EMPLOYEES", MANAGER))
                         .requestMatchers(readAt("/users/role-options")).access((authentication, context) ->
                                 new AuthorizationDecision(authentication.get().getPrincipal() instanceof StaffAccess staff
                                         && staff.isOwner() && (staff.has("WRITE_EMPLOYEES") || staff.has("WRITE_ACCESS_CONTROL"))))

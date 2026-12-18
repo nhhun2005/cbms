@@ -17,18 +17,27 @@
     <h2>Thông tin khách hàng và nơi lắp đặt</h2>
     <div class="form-grid">
       <div class="field">
+        <label for="customer-options">Tìm tên hoặc số điện thoại</label>
+        <input
+          id="customer-options"
+          type="search"
+          (input)="form.controls.customerId.reset(); customerChanged(); choices.search($event)"
+        />
         <label for="new-order-customer">Khách hàng *</label
         ><select id="new-order-customer" formControlName="customerId" (change)="customerChanged()">
           <option value="">Chọn khách hàng</option>
           @for (c of customers(); track c.id) {
             <option [value]="c.id">{{ c.name }} · {{ c.phone }}</option>
-          }
-        </select>
+          }</select
+        ><app-list-pager [list]="choices" label="khách hàng" [append]="true" />
         @if (form.controls.customerId.touched && form.controls.customerId.invalid) {
           <small class="field-error">Vui lòng chọn khách hàng.</small>
         }
       </div>
       <div class="field">
+        @if (loadingAddresses()) {
+          <span role="status">Đang tải địa chỉ…</span>
+        }
         <label for="new-order-address">Địa chỉ đang hoạt động *</label
         ><select id="new-order-address" formControlName="customerAddressId">
           <option value="">Chọn địa chỉ lắp đặt</option>

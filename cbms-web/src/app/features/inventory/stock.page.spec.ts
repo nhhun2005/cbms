@@ -28,7 +28,7 @@ describe('stock operation integration', () => {
     page = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
     page.materials.set([testMaterial]);
-    page.orders.set([testOrder]);
+    page.orders.set([{ ...testOrder, customerName: 'An' }]);
   });
   afterEach(() => {
     try {
@@ -62,12 +62,26 @@ describe('stock operation integration', () => {
     });
     request.flush({ data: { id: 'movement' } });
     await Promise.resolve();
-    http.expectOne(`${base}/materials`).flush({ data: [{ ...testMaterial, quantity: 12 }] });
-    http.expectOne(`${base}/suppliers`).flush({ data: [] });
-    http.expectOne(`${base}/orders`).flush({ data: [testOrder] });
+    http.expectOne(`${base}/materials/page?page=0`).flush({
+      data: {
+        content: [{ ...testMaterial, quantity: 12 }],
+        number: 0,
+        totalPages: 1,
+        totalElements: 1,
+      },
+    });
+    http
+      .expectOne(`${base}/suppliers/page?page=0`)
+      .flush({ data: { content: [], number: 0, totalPages: 1, totalElements: 0 } });
+    http
+      .expectOne(`${base}/orders/stock-options?page=0`)
+      .flush({ data: { content: [testOrder], number: 0, totalPages: 1, totalElements: 1 } });
     await Promise.resolve();
     await Promise.resolve();
-    http.expectOne(`${base}/stock-movements/history`).flush({ data: [] });
+    await Promise.resolve();
+    http
+      .expectOne(`${base}/stock-movements/history/page?page=0&size=20`)
+      .flush({ data: { content: [], number: 0, totalPages: 1, totalElements: 0 } });
     await save;
     expect(page.materials()[0].quantity).toBe(12);
     expect(page.success()).toContain('Đã ghi nhận');
@@ -82,7 +96,7 @@ describe('stock operation integration', () => {
     expect(page.selectedMovement()?.quantity).toBe(-2);
   });
   it('excludes terminal orders and prevents reversal of stock-in beyond available quantity', () => {
-    page.orders.set([{ ...testOrder, status: 'COMPLETED' }]);
+    page.orders.set([{ ...testOrder, customerName: 'An', status: 'COMPLETED' }]);
     expect(page.activeOrders()).toEqual([]);
     expect(
       page.canDelete({
@@ -107,15 +121,26 @@ describe('stock operation integration', () => {
       permissions: ['READ_INVENTORY'],
     }));
     fixture.detectChanges();
-    http.expectOne(base + '/materials').flush({ data: [] });
+    http
+      .expectOne(base + '/materials/page?page=0')
+      .flush({ data: { content: [], number: 0, totalPages: 1, totalElements: 0 } });
     http.expectNone(base + '/suppliers');
+    http.expectNone(base + '/suppliers/page?page=0');
+    http.expectOne(base + '/stock-movements/sources?page=0').flush({
+      data: { content: [{ id: 's1', name: 'An' }], number: 0, totalPages: 1, totalElements: 1 },
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    http.expectOne(base + '/stock-movements/history').flush({
-      data: [
-        { id: 'a', supplierId: 's1', supplierName: 'An' },
-        { id: 'b', supplierId: 's1', supplierName: 'An' },
-        { id: 'c', supplierId: null, supplierName: null },
-      ],
+    http.expectOne(base + '/stock-movements/history/page?page=0&size=20').flush({
+      data: {
+        content: [
+          { id: 'a', supplierId: 's1', supplierName: 'An' },
+          { id: 'b', supplierId: 's1', supplierName: 'An' },
+          { id: 'c', supplierId: null, supplierName: null },
+        ],
+        number: 0,
+        totalPages: 1,
+        totalElements: 3,
+      },
     });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -124,7 +149,9 @@ describe('stock operation integration', () => {
     expect(select.options[1].textContent).toContain('An');
     fixture.componentInstance.filters.controls.supplierId.setValue('s1');
     const filter = fixture.componentInstance.history();
-    http.expectOne(base + '/stock-movements/history?supplierId=s1').flush({ data: [] });
+    http
+      .expectOne(base + '/stock-movements/history/page?page=0&size=20&supplierId=s1')
+      .flush({ data: { content: [], number: 0, totalPages: 1, totalElements: 0 } });
     await filter;
     fixture.detectChanges();
     expect(select.options.length).toBe(2);
@@ -134,9 +161,15 @@ describe('stock operation integration', () => {
     const instance = fixture.componentInstance;
     instance.filters.patchValue({ from: '2026-02-02', to: '2026-02-01' });
     fixture.detectChanges();
-    http.expectOne(base + '/materials').flush({ data: [] });
-    http.expectOne(base + '/suppliers').flush({ data: [] });
-    http.expectOne(base + '/orders').flush({ data: [] });
+    http
+      .expectOne(base + '/materials/page?page=0')
+      .flush({ data: { content: [], number: 0, totalPages: 1, totalElements: 0 } });
+    http
+      .expectOne(base + '/suppliers/page?page=0')
+      .flush({ data: { content: [], number: 0, totalPages: 1, totalElements: 0 } });
+    http
+      .expectOne(base + '/orders/stock-options?page=0')
+      .flush({ data: { content: [], number: 0, totalPages: 1, totalElements: 0 } });
     await new Promise((resolve) => setTimeout(resolve, 0));
     http.expectNone(base + '/stock-movements/history');
     await fixture.whenStable();

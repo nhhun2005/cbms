@@ -37,16 +37,16 @@ describe('invoice issuance integration', () => {
     }
   });
   it('offers direct issuance only for completed orders without an invoice', () => {
-    page.orders.set([testOrder]);
+    page.orders.set([{ ...testOrder, customerName: 'An' }]);
     expect(page.eligibleOrders()).toEqual([]);
-    page.orders.set([{ ...testOrder, status: 'COMPLETED' }]);
+    page.orders.set([{ ...testOrder, customerName: 'An', status: 'COMPLETED' }]);
     page.chooseOrder(testOrder.id);
     expect(page.issuanceOrderId()).toBe(testOrder.id);
     page.invoices.set([testInvoice]);
     expect(page.eligibleOrders()).toEqual([]);
   });
   it('sends only custom price when updating and displays server-calculated totals', async () => {
-    page.orders.set([{ ...testOrder, status: 'COMPLETED' }]);
+    page.orders.set([{ ...testOrder, customerName: 'An', status: 'COMPLETED' }]);
     page.invoices.set([testInvoice]);
     page.detail(testInvoice);
     page.editing.set(true);
@@ -59,12 +59,22 @@ describe('invoice issuance integration', () => {
     expect(request.request.body).toEqual({ discount: null, customPrice: 99 });
     request.flush({ data: { ...testInvoice, total: 99, discount: 10 } });
     await Promise.resolve();
-    http
-      .expectOne(`${base}/invoices`)
-      .flush({ data: [{ ...testInvoice, total: 99, discount: 10 }] });
-    http
-      .expectOne(`${base}/orders?status=COMPLETED`)
-      .flush({ data: [{ ...testOrder, status: 'COMPLETED' }] });
+    http.expectOne(`${base}/invoices/page?page=0`).flush({
+      data: {
+        content: [{ ...testInvoice, total: 99, discount: 10 }],
+        number: 0,
+        totalPages: 1,
+        totalElements: 1,
+      },
+    });
+    http.expectOne(`${base}/orders/billable?page=0`).flush({
+      data: {
+        content: [{ ...testOrder, status: 'COMPLETED' }],
+        number: 0,
+        totalPages: 1,
+        totalElements: 1,
+      },
+    });
     http.expectOne(`${base}/invoice-requests?page=0&size=20`).flush({ data: testRequestPage });
     await save;
     expect(page.selected()?.total).toBe(99);

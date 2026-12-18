@@ -1,11 +1,12 @@
+import { ListPage } from '../../shared/paged-list';
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '../../core/api/api-client';
 import { Material, MaterialInput, Movement, Supplier } from '../../core/models/domain.models';
 @Injectable({ providedIn: 'root' })
 export class InventoryApi {
   private readonly api = inject(ApiClient);
-  materials() {
-    return this.api.get<Material[]>('/materials');
+  materials(page = 0, query = '') {
+    return this.api.get<ListPage<Material>>('/materials/page', { page, query });
   }
   createMaterial(input: MaterialInput) {
     return this.api.post<Material>('/materials', input);
@@ -19,8 +20,8 @@ export class InventoryApi {
   deleteMaterial(id: string) {
     return this.api.delete(`/materials/${id}`);
   }
-  suppliers() {
-    return this.api.get<Supplier[]>('/suppliers');
+  suppliers(page = 0, query = '') {
+    return this.api.get<ListPage<Supplier>>('/suppliers/page', { page, query });
   }
   saveSupplier(input: Pick<Supplier, 'name' | 'contact'>, id?: string) {
     return id
@@ -30,7 +31,14 @@ export class InventoryApi {
   deleteSupplier(id: string) {
     return this.api.delete(`/suppliers/${id}`);
   }
+  sources(page: number, query: string) {
+    return this.api.get<ListPage<Pick<Supplier, 'id' | 'name'>>>('/stock-movements/sources', {
+      page,
+      query,
+    });
+  }
   history(
+    page: number,
     filters: {
       type?: string;
       materialId?: string;
@@ -39,7 +47,11 @@ export class InventoryApi {
       to?: string;
     } = {},
   ) {
-    return this.api.get<Movement[]>('/stock-movements/history', filters);
+    return this.api.get<ListPage<Movement>>('/stock-movements/history/page', {
+      page,
+      size: 20,
+      ...filters,
+    });
   }
   movement(id: string) {
     return this.api.get<Movement>(`/stock-movements/${id}`);

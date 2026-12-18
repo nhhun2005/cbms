@@ -23,6 +23,8 @@ export class SessionService {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(API_BASE_URL)}/auth`;
   readonly user = signal<SessionUser | null>(null);
+  // A redirect from mobile startup has already checked this session on the server.
+  readonly checkedLanding = Symbol('checkedLanding');
   readonly ready = signal(false);
   readonly authenticated = computed(() => this.user()?.status === 'WORKING');
   private restoration: Promise<void> | null = null;

@@ -41,6 +41,7 @@ public class User {
     private UserStatus status;
 
 
+    @org.hibernate.annotations.BatchSize(size = 100)
     @ManyToMany
     @JoinTable(
             name="user_roles",

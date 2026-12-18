@@ -33,8 +33,8 @@
           <option value="">Chọn vật tư</option>
           @for (m of materials(); track m.id) {
             <option [value]="m.id">{{ m.name }} · Tồn {{ m.quantity }} {{ m.unit }}</option>
-          }
-        </select>
+          }</select
+        ><app-list-pager [list]="materialChoices" label="vật tư" [append]="true" />
         @if (form.controls.materialId.touched && form.controls.materialId.invalid) {
           <small class="field-error">Vui lòng chọn vật tư.</small>
         }
@@ -46,21 +46,28 @@
             <option value="">Chọn nhà cung cấp</option>
             @for (s of suppliers(); track s.id) {
               <option [value]="s.id">{{ s.name }}</option>
-            }
-          </select>
+            }</select
+          ><app-list-pager [list]="supplierChoices" label="nhà cung cấp" [append]="true" />
           @if (form.controls.supplierId.touched && !form.controls.supplierId.value) {
             <small class="field-error">Vui lòng chọn nhà cung cấp.</small>
           }
         </div>
       } @else {
         <div class="field">
+          <label for="stock-order-search">Tìm mã đơn hoặc tên khách hàng</label>
+          <input
+            id="stock-order-search"
+            type="search"
+            [formControl]="orderSearch"
+            (input)="form.controls.orderId.reset(); orderChoices.search($event)"
+          />
           <label for="stock-order">Đơn hàng nhận vật tư *</label
           ><select id="stock-order" formControlName="orderId">
             <option value="">Chọn đơn hàng</option>
             @for (o of activeOrders(); track o.id) {
-              <option [value]="o.id">{{ o.id.slice(0, 8) }} · {{ o.customer?.name }}</option>
-            }
-          </select>
+              <option [value]="o.id">{{ o.id.slice(0, 8) }} · {{ o.customerName }}</option>
+            }</select
+          ><app-list-pager [list]="orderChoices" label="đơn hàng" [append]="true" />
           @if (form.controls.orderId.touched && !form.controls.orderId.value) {
             <small class="field-error">Vui lòng chọn đơn hàng.</small>
           }
@@ -88,8 +95,8 @@
         <option value="">Tất cả vật tư</option>
         @for (m of materials(); track m.id) {
           <option [value]="m.id">{{ m.name }}</option>
-        }
-      </select>
+        }</select
+      ><app-list-pager [list]="materialChoices" label="vật tư" [append]="true" />
     </div>
     @if (canSeeSuppliers() || historySuppliers().length) {
       <div class="field">
@@ -100,6 +107,11 @@
             <option [value]="s.id">{{ s.name }}</option>
           }
         </select>
+        @if (canSeeSuppliers()) {
+          <app-list-pager [list]="supplierChoices" label="nhà cung cấp" [append]="true" />
+        } @else {
+          <app-list-pager [list]="sources" label="nhà cung cấp" [append]="true" />
+        }
       </div>
     }
     <div class="field">
@@ -162,7 +174,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (m of visible(); track m.id) {
+          @for (m of movements(); track m.id) {
             <tr>
               <td>{{ m.createdAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</td>
               <td>{{ m.materialName }}</td>
@@ -204,18 +216,7 @@
     @if (!movements().length) {
       <p class="empty">Không có giao dịch phù hợp.</p>
     }
-    <div class="pagination">
-      <button class="secondary" (click)="page.set(page() - 1)" [disabled]="page() === 0">
-        Trước</button
-      ><span>Trang {{ page() + 1 }} · {{ movements().length }} giao dịch</span
-      ><button
-        class="secondary"
-        (click)="page.set(page() + 1)"
-        [disabled]="(page() + 1) * 20 >= movements().length"
-      >
-        Sau
-      </button>
-    </div>
+    <app-list-pager [list]="list" label="giao dịch" />
   }
 </section>
 

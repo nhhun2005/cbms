@@ -1,3 +1,4 @@
+import { PagedList, ListPager } from '../../shared/paged-list';
 import {
   afterNextRender,
   Component,
@@ -12,7 +13,7 @@ import {
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { Material, Movement, Order, Supplier } from '../../core/models/domain.models';
+import { Movement } from '../../core/models/domain.models';
 import { errorMessage } from '../../core/error-message';
 import { ConfirmationService } from '../../shared/confirmation.service';
 import { positiveNumber } from '../../shared/validators';
@@ -22,7 +23,7 @@ import { SessionService } from '../auth/session.service';
 
 @Component({
   selector: 'app-stock-page',
-  imports: [ReactiveFormsModule, DatePipe, DecimalPipe],
+  imports: [ListPager, ReactiveFormsModule, DatePipe, DecimalPipe],
   templateUrl: './stock.page.html',
 })
 export class StockPage implements OnInit {
@@ -33,14 +34,19 @@ export class StockPage implements OnInit {
   private readonly injector = inject(Injector);
   private readonly movementFeedback = viewChild<ElementRef<HTMLElement>>('movementFeedback');
   private detailTrigger: HTMLElement | null = null;
-  readonly materials = signal<Material[]>([]);
-  readonly suppliers = signal<Supplier[]>([]);
-  private readonly historicalSuppliers = signal<Pick<Supplier, 'id' | 'name'>[]>([]);
+  readonly materialChoices = new PagedList((page, query) => this.api.materials(page, query));
+  readonly materials = this.materialChoices.items;
+  readonly supplierChoices = new PagedList((page, query) => this.api.suppliers(page, query));
+  readonly suppliers = this.supplierChoices.items;
+  readonly sources = new PagedList((page, query) => this.api.sources(page, query));
   readonly historySuppliers = computed(() =>
-    this.canSeeSuppliers() ? this.suppliers() : this.historicalSuppliers(),
+    this.canSeeSuppliers() ? this.suppliers() : this.sources.items(),
   );
-  readonly orders = signal<Order[]>([]);
-  readonly movements = signal<Movement[]>([]);
+  readonly orderSearch = new FormControl('', { nonNullable: true });
+  readonly orderChoices = new PagedList((page, query) => this.orderApi.stockOptions(page, query));
+  readonly orders = this.orderChoices.items;
+  readonly list = new PagedList((page) => this.api.history(page, this.appliedFilters));
+  readonly movements = this.list.items;
   readonly selectedMovement = signal<Movement | null>(null);
   readonly movementDetailLoading = signal(false);
   readonly movementDetailError = signal('');
@@ -60,19 +66,10 @@ export class StockPage implements OnInit {
       this.session.has('READ_ORDERS'),
   );
   readonly mode = signal<'IN' | 'OUT'>('IN');
-  readonly page = signal(0);
   readonly activeOrders = computed(() =>
-    this.orders().filter(
-      (o) =>
-        o.status !== 'COMPLETED' &&
-        o.status !== 'CANCELED' &&
-        (this.canManage() ||
-          o.assignments.some((a) => a.role === 'SEWER' && a.userId === this.session.user()?.id)),
-    ),
+    this.orders().filter((o) => o.status !== 'COMPLETED' && o.status !== 'CANCELED'),
   );
-  readonly visible = computed(() =>
-    this.movements().slice(this.page() * 20, (this.page() + 1) * 20),
-  );
+  private appliedFilters: Parameters<InventoryApi['history']>[1] = {};
   readonly form = new FormGroup({
     materialId: new FormControl('', { nonNullable: true, validators: Validators.required }),
     supplierId: new FormControl('', { nonNullable: true }),
@@ -102,16 +99,20 @@ export class StockPage implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [materials, suppliers, orders] = await Promise.all([
-        firstValueFrom(this.api.materials()),
-        this.canSeeSuppliers() ? firstValueFrom(this.api.suppliers()) : Promise.resolve([]),
-        this.session.has('READ_ORDERS')
-          ? firstValueFrom(this.orderApi.list())
-          : Promise.resolve([]),
+      await Promise.all([
+        this.materialChoices.load(0),
+        this.canSeeSuppliers() ? this.supplierChoices.load(0) : this.sources.load(0),
+        this.canIssue() ? this.orderChoices.load(0) : Promise.resolve(),
       ]);
-      this.materials.set(materials);
-      this.suppliers.set(suppliers);
-      this.orders.set(orders);
+      // A refresh may drop options previously appended from later pages.
+      for (const controls of [this.form.controls, this.filters.controls]) {
+        if (!this.materials().some((m) => m.id === controls.materialId.value))
+          controls.materialId.reset();
+        if (!this.historySuppliers().some((s) => s.id === controls.supplierId.value))
+          controls.supplierId.reset();
+      }
+      if (!this.orders().some((o) => o.id === this.form.controls.orderId.value))
+        this.form.controls.orderId.reset();
       await this.history();
     } catch (e) {
       this.error.set(errorMessage(e));
@@ -128,31 +129,14 @@ export class StockPage implements OnInit {
       return;
     }
     try {
-      const movements = await firstValueFrom(
-        this.api.history({
-          type: f.type,
-          materialId: f.materialId,
-          supplierId: f.supplierId,
-          from: f.from ? new Date(`${f.from}T00:00:00+07:00`).toISOString() : undefined,
-          to: f.to ? `${f.to}T23:59:59.999999+07:00` : undefined,
-        }),
-      );
-      this.movements.set(movements);
-      // Keep all choices when narrowing the history. No supplier directory access is needed.
-      if (!this.canSeeSuppliers() && !Object.values(f).some(Boolean)) {
-        const names = new Map<string, string>();
-        for (const movement of movements) {
-          if (movement.supplierId && movement.supplierName) {
-            names.set(movement.supplierId, movement.supplierName);
-          }
-        }
-        this.historicalSuppliers.set(
-          Array.from(names, ([id, name]) => ({ id, name })).sort((a, b) =>
-            a.name.localeCompare(b.name, 'vi'),
-          ),
-        );
-      }
-      this.page.set(0);
+      this.appliedFilters = {
+        type: f.type,
+        materialId: f.materialId,
+        supplierId: f.supplierId,
+        from: f.from ? new Date(`${f.from}T00:00:00+07:00`).toISOString() : undefined,
+        to: f.to ? `${f.to}T23:59:59.999999+07:00` : undefined,
+      };
+      await this.list.load(0);
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
@@ -226,19 +210,8 @@ export class StockPage implements OnInit {
   }
   canDelete(m: Movement): boolean {
     if (!this.canManage() || m.type === 'ADJUSTMENT' || m.voidedAt) return false;
-    if (
-      m.type === 'IN' &&
-      !this.materials().some(
-        (material) => material.id === m.materialId && material.quantity >= m.quantity,
-      )
-    )
-      return false;
-    return (
-      !m.orderId ||
-      this.orders().some(
-        (o) => o.id === m.orderId && o.status !== 'COMPLETED' && o.status !== 'CANCELED',
-      )
-    );
+    if (m.type === 'IN' && m.currentMaterialQuantity < m.quantity) return false;
+    return !m.closedOrder;
   }
   async remove(m: Movement): Promise<void> {
     if (

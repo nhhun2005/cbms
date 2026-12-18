@@ -103,13 +103,14 @@ class InvoiceRequestServiceTest {
     }
 
     @Test void queueDerivesIssuedStatus() {
-        InvoiceRequest request = new InvoiceRequest();
-        request.setOrder(order(OrderStatus.COMPLETED));
-        when(requestRepository.findAllByOrderByRequestedAtAsc(PageRequest.of(0, 20)))
-                .thenReturn(new PageImpl<>(List.of(request)));
-        when(invoiceRepository.findByOrderId(orderId)).thenReturn(Optional.of(new Invoice()));
-        assertThat(service.list(0, 20).getData().getContent().getFirst().status())
-                .isEqualTo(InvoiceRequestResponse.Status.ISSUED);
+        var issued = new InvoiceQueueItem(UUID.randomUUID(), orderId, null, UUID.randomUUID(), "An");
+        var pending = new InvoiceQueueItem(UUID.randomUUID(), UUID.randomUUID(), null, null, "Bình");
+        when(requestRepository.findQueue(PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(issued, pending)));
+        var queue = service.list(0, 20).getData().getContent();
+        assertThat(queue.getFirst().getStatus()).isEqualTo(InvoiceRequestResponse.Status.ISSUED);
+        assertThat(queue.getLast().getStatus()).isEqualTo(InvoiceRequestResponse.Status.PENDING);
+        verifyNoInteractions(invoiceRepository);
     }
 
     @Test void rejectsUnboundedQueueRequests() {

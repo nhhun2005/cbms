@@ -1,3 +1,4 @@
+import { ListPage } from '../../shared/paged-list';
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '../../core/api/api-client';
 import {
@@ -9,6 +10,23 @@ import {
   OrderInput,
   OrderStatus,
 } from '../../core/models/domain.models';
+
+export interface AssignmentRow {
+  id: string;
+  orderId: string;
+  customerName: string;
+  userName: string;
+  userId: string;
+  role: AssignmentRole;
+}
+export interface Job extends Pick<Order, 'id' | 'createdAt' | 'status'> {
+  customerName: string;
+  curtainCount: number;
+  address: string | null;
+}
+export interface OrderOption extends Pick<Order, 'id' | 'status'> {
+  customerName: string;
+}
 
 export interface OrderListItem {
   id: string;
@@ -41,8 +59,23 @@ interface OrderFilters {
 @Injectable({ providedIn: 'root' })
 export class OrderApi {
   private readonly api = inject(ApiClient);
-  list(filters: OrderFilters = {}) {
-    return this.api.get<Order[]>('/orders', { ...filters });
+  assignmentsPage(page: number, userId: string) {
+    return this.api.get<ListPage<AssignmentRow>>('/orders/assignments/page', { page, userId });
+  }
+  assignedEmployees(page: number, query: string) {
+    return this.api.get<ListPage<{ id: string; name: string }>>('/orders/assignments/employees', {
+      page,
+      query,
+    });
+  }
+  work(page: number) {
+    return this.api.get<ListPage<Job>>('/orders/work', { page });
+  }
+  stockOptions(page: number, query: string) {
+    return this.api.get<ListPage<OrderOption>>('/orders/stock-options', { page, query });
+  }
+  billable(page: number, query: string) {
+    return this.api.get<ListPage<OrderOption>>('/orders/billable', { page, query });
   }
   page(page: number, filters: OrderFilters & { query: string }) {
     return this.api.get<OrderListPage>('/orders/page', { ...filters, page, size: 15 });

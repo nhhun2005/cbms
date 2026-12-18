@@ -1,26 +1,15 @@
 import { inject } from '@angular/core';
-import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, Router } from '@angular/router';
 import { SessionService } from './session.service';
 import { WorkspaceArea } from './access-policy';
 
-export const authenticatedGuard: CanActivateFn = async (_route, state) => {
-  const session = inject(SessionService);
-  const router = inject(Router);
-  try {
-    await session.restore();
-  } catch {
-    return router.createUrlTree(['/login'], { queryParams: { reason: 'connection' } });
-  }
-  return (
-    session.authenticated() ||
-    router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } })
-  );
-};
 export const areaGuard: CanActivateChildFn = async (route, state) => {
   const session = inject(SessionService);
   const router = inject(Router);
   try {
-    await session.refresh();
+    if (router.currentNavigation()?.extras.info !== session.checkedLanding) {
+      await session.refresh();
+    }
   } catch {
     return router.createUrlTree(['/login'], { queryParams: { reason: 'connection' } });
   }

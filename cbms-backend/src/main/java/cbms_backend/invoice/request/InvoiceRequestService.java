@@ -49,13 +49,11 @@ public class InvoiceRequestService {
     }
 
     @Transactional(readOnly = true)
-    public ApiResponse<Page<InvoiceRequestResponse>> list(int page, int size) {
+    public ApiResponse<Page<InvoiceQueueItem>> list(int page, int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("Page must be nonnegative and size must be between 1 and 100");
         }
-        return ApiResponse.success(requestRepository.findAllByOrderByRequestedAtAsc(PageRequest.of(page, size))
-                .map(request -> response(request.getOrder().getId(), request,
-                        invoiceRepository.findByOrderId(request.getOrder().getId()).orElse(null))));
+        return ApiResponse.success(requestRepository.findQueue(PageRequest.of(page, size)));
     }
 
     private InvoiceRequestResponse response(UUID orderId, InvoiceRequest request, Invoice invoice) {

@@ -28,7 +28,7 @@ public class InvoiceRequestController {
     }
 
     @GetMapping("/api/v1/invoice-requests")
-    public ResponseEntity<ApiResponse<Page<InvoiceRequestResponse>>> list(
+    public ResponseEntity<ApiResponse<Page<InvoiceQueueItem>>> list(
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(page, size));
     }

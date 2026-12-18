@@ -1,3 +1,4 @@
+import { ListPage } from '../../shared/paged-list';
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '../../core/api/api-client';
 import {
@@ -10,8 +11,14 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CustomerApi {
   private readonly api = inject(ApiClient);
-  list() {
-    return this.api.get<Customer[]>('/customers');
+  list(page = 0, query = '') {
+    return this.api.get<ListPage<Customer>>('/customers/page', { page, query });
+  }
+  options(page: number, query: string) {
+    return this.api.get<ListPage<Pick<Customer, 'id' | 'name' | 'phone'>>>('/customers/options', {
+      page,
+      query,
+    });
   }
   get(id: string) {
     return this.api.get<Customer>(`/customers/${id}`);

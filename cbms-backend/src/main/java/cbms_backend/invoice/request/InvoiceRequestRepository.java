@@ -10,7 +10,13 @@ import java.util.UUID;
 
 public interface InvoiceRequestRepository extends JpaRepository<InvoiceRequest, UUID> {
     Optional<InvoiceRequest> findByOrderId(UUID orderId);
-    Page<InvoiceRequest> findAllByOrderByRequestedAtAsc(Pageable pageable);
+
+    @Query(value = """
+            select new cbms_backend.invoice.request.InvoiceQueueItem(r.id, o.id, r.requestedAt, i.id, c.name)
+            from InvoiceRequest r join r.order o join o.customer c left join Invoice i on i.order = o
+            order by r.requestedAt, r.id
+            """, countQuery = "select count(r) from InvoiceRequest r")
+    Page<InvoiceQueueItem> findQueue(Pageable pageable);
 
     @Query("""
         SELECT count(r) FROM InvoiceRequest r WHERE NOT EXISTS (

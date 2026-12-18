@@ -47,6 +47,7 @@ public class CustomerInformation {
     @Column(nullable = false, unique = true, length = 20)
     private String phone;
 
+    @org.hibernate.annotations.BatchSize(size = 100)
     @OneToMany(mappedBy = "customer", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
     private List<CustomerAddress> addresses = new ArrayList<>();
