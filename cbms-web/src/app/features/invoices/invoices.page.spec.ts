@@ -1,7 +1,7 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { testInvoice, testOrder, testRequestPage } from '../../testing/fixtures';
 import { ConfirmationService } from '../../shared/confirmation.service';
@@ -10,6 +10,7 @@ import { SessionService } from '../auth/session.service';
 import { InvoicesPage } from './invoices.page';
 describe('invoice issuance integration', () => {
   let page: InvoicesPage;
+  let fixture: ComponentFixture<InvoicesPage>;
   let http: HttpTestingController;
   let confirm: ConfirmationService;
   const base = environment.apiBaseUrl;
@@ -25,7 +26,8 @@ describe('invoice issuance integration', () => {
       roles: ['OWNER'],
       permissions: ['READ_INVOICES', 'WRITE_INVOICES', 'READ_ORDERS'],
     });
-    page = TestBed.createComponent(InvoicesPage).componentInstance;
+    fixture = TestBed.createComponent(InvoicesPage);
+    page = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
     confirm = TestBed.inject(ConfirmationService);
   });
@@ -35,6 +37,29 @@ describe('invoice issuance integration', () => {
     } finally {
       TestBed.resetTestingModule();
     }
+  });
+  it('opens the form directly after selection and clears it on cancel', () => {
+    vi.spyOn(page, 'load').mockResolvedValue();
+    page.orders.set([{ ...testOrder, customerName: 'An', status: 'COMPLETED' }]);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const select = root.querySelector<HTMLSelectElement>('#invoice-order')!;
+    select.value = testOrder.id;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const form = root.querySelector('form')!;
+    expect(select.closest('section')?.nextElementSibling).toBe(form);
+    expect(form.textContent).toContain('Xác nhận hóa đơn');
+    expect(page.issuanceOrderId()).toBe(testOrder.id);
+    page.discount.setValue(15);
+    page.chooseOrder(testOrder.id);
+    expect(page.discount.value).toBe(15);
+    form.querySelectorAll('button').forEach((button) => {
+      if (button.textContent.trim() === 'Hủy') button.click();
+    });
+    fixture.detectChanges();
+    expect(select.value).toBe('');
+    expect(root.querySelector('form')).toBeNull();
   });
   it('offers direct issuance only for completed orders without an invoice', () => {
     page.orders.set([{ ...testOrder, customerName: 'An' }]);

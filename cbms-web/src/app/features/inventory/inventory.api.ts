@@ -59,6 +59,12 @@ export class InventoryApi {
   stockIn(materialId: string, supplierId: string, quantity: number) {
     return this.api.post<Movement>('/stock-movements/in', { materialId, supplierId, quantity });
   }
+  issuedMaterials(orderId: string, page: number) {
+    return this.api.get<ListPage<Pick<Material, 'id' | 'name' | 'unit' | 'quantity'>>>(
+      `/stock-movements/orders/${orderId}/materials`,
+      { page },
+    );
+  }
   stockOut(materialId: string, orderId: string, quantity: number) {
     return this.api.post<Movement>('/stock-movements/out', { materialId, orderId, quantity });
   }

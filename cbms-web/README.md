@@ -40,6 +40,16 @@ Theo yêu cầu, backend vẫn `permitAll` cho API nghiệp vụ. Guards/sidebar
 
 Routes chính: `/tracking`, `/preview`, `/login`, `/set-password?token=...`; `/manage/*` cho nội bộ, `/employee/work` cho thợ may/lắp đặt. Routes lớn lazy load; Forms typed Reactive Forms, UI state Signals, API HttpClient/RxJS.
 
+## Chi tiết đơn hàng
+
+Khi đổi công việc, màn hình giữ nhân viên đang chọn và chặn phân công nếu nhân viên thiếu vai trò tương ứng. Người quản lý có quyền đọc và xuất kho có thể chọn vật tư và số lượng ngay trên đơn đang xử lý. Đơn đã hoàn thành hoặc đã hủy không cho phép xuất kho. Xác nhận xuất kho sẽ trừ tồn và ghi giao dịch cho đơn đang mở.
+
+Mục **Vật tư đã xuất** lấy dữ liệu từ `GET /api/v1/stock-movements/orders/{orderId}/materials`. Người quản lý có quyền đọc đơn hàng và kho có thể xem tổng số lượng theo từng vật tư, kể cả khi đơn đã hoàn thành. Phiếu xuất đã hủy không được tính. Đơn đã hủy được hoàn kho nên không hiển thị mục này.
+
+## Lập hóa đơn
+
+Chọn đơn hoàn thành hoặc mở từ chi tiết đơn hàng để hiện biểu mẫu ngay dưới ô chọn đơn. Chỉ khi bấm **Xác nhận hóa đơn** và đồng ý trong hộp thoại thì hệ thống mới gửi yêu cầu tạo hóa đơn.
+
 ## Build và kiểm thử
 
 ```bash

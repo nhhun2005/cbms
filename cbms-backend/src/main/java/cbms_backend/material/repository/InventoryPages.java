@@ -25,6 +25,21 @@ public class InventoryPages {
                            UUID orderId, StockMovementType type, Double quantity, Double currentMaterialQuantity,
                            Instant createdAt, String reason, UUID correctedBy, Instant voidedAt, Boolean closedOrder) {}
 
+    public record IssuedMaterial(UUID id, String name, String unit, Double quantity) {}
+
+    public PageResult<IssuedMaterial> issuedMaterials(PageQuery page, UUID orderId) {
+        // Page distinct materials so the count and quantity both cover all active issues.
+        String issues = """
+                from StockMovement sm join sm.order o
+                where o.id = :orderId and o.status <> CANCELED
+                  and sm.type = OUT and sm.voidedAt is null
+                """;
+        return reader.read(page, IssuedMaterial.class,
+                "m.id, m.name, m.unit, (select sum(sm.quantity) " + issues + " and sm.material = m)",
+                "from Material m where m.id in (select sm.material.id " + issues + ")",
+                "m.name, m.id", Map.of("orderId", orderId));
+    }
+
     public PageResult<MaterialRow> materials(PageQuery page) {
         return reader.read(page, MaterialRow.class, """
                 m.id, m.name, m.description, m.unit, m.quantity, m.price, m.imageUrl, m.updatedAt,

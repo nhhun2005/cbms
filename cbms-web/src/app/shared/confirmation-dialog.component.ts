@@ -24,6 +24,10 @@ import { ConfirmationService } from './confirmation.service';
   styles: [
     `
       dialog {
+        margin: auto;
+        max-height: calc(100dvh - 40px);
+        overflow: auto;
+        overflow-wrap: anywhere;
         border: 1px solid var(--border);
         border-radius: var(--radius);
         max-width: 480px;

@@ -21,76 +21,22 @@
     <input
       id="invoice-order-search"
       type="search"
-      (input)="orderChoice.reset(); choices.search($event)"
+      [disabled]="busy()"
+      (input)="clearOrder(); choices.search($event)"
     />
     <label for="invoice-order">Đơn hàng</label>
-    <select id="invoice-order" [formControl]="orderChoice">
+    <select
+      id="invoice-order"
+      [formControl]="orderChoice"
+      (change)="chooseOrder(orderChoice.value)"
+    >
       <option value="">Chọn đơn chưa có hóa đơn</option>
       @for (order of eligibleOrders(); track order.id) {
         <option [value]="order.id">{{ orderName(order.id) }}</option>
       }</select
     ><app-list-pager [list]="choices" label="đơn hàng" [append]="true" />
-    <button
-      class="secondary"
-      (click)="chooseOrder(orderChoice.value)"
-      [disabled]="busy() || !orderChoice.value"
-    >
-      Lập hóa đơn
-    </button>
   </section>
 }
-<section class="card">
-  <h2>Yêu cầu xuất hóa đơn</h2>
-  @if (requests(); as queue) {
-    <div class="table-wrap" tabindex="0">
-      <table>
-        <thead>
-          <tr>
-            <th>Đơn hàng</th>
-            <th>Ngày yêu cầu</th>
-            <th>Trạng thái</th>
-            <th>Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of queue.content; track r.orderId) {
-            <tr>
-              <td>{{ orderName(r.orderId) }}</td>
-              <td>{{ r.requestedAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</td>
-              <td>{{ r.status === 'ISSUED' ? 'Đã xuất' : 'Chờ xuất' }}</td>
-              <td>
-                @if (eligible(r)) {
-                  <button class="secondary" (click)="chooseRequest(r)" [disabled]="busy()">
-                    Lập hóa đơn
-                  </button>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    @if (!queue.content.length) {
-      <p class="empty">Chưa có yêu cầu xuất hóa đơn.</p>
-    }
-    <div class="pagination">
-      <button
-        class="secondary"
-        (click)="loadQueue(requestPage() - 1)"
-        [disabled]="queue.first || loading() || busy()"
-      >
-        Trước</button
-      ><span>Trang {{ queue.number + 1 }} · {{ queue.totalElements }} yêu cầu</span
-      ><button
-        class="secondary"
-        (click)="loadQueue(requestPage() + 1)"
-        [disabled]="queue.last || loading() || busy()"
-      >
-        Sau
-      </button>
-    </div>
-  }
-</section>
 @if (selected(); as invoice) {
   <section class="card">
     <div class="page-header">
@@ -165,7 +111,7 @@
       ><button
         type="button"
         class="secondary"
-        (click)="issuanceOrderId.set(null); editing.set(false)"
+        (click)="clearOrder(); editing.set(false)"
         [disabled]="busy()"
       >
         Hủy
@@ -173,6 +119,58 @@
     </div>
   </form>
 }
+<section class="card">
+  <h2>Yêu cầu xuất hóa đơn</h2>
+  @if (requests(); as queue) {
+    <div class="table-wrap" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th>Đơn hàng</th>
+            <th>Ngày yêu cầu</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of queue.content; track r.orderId) {
+            <tr>
+              <td>{{ orderName(r.orderId) }}</td>
+              <td>{{ r.requestedAt | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</td>
+              <td>{{ r.status === 'ISSUED' ? 'Đã xuất' : 'Chờ xuất' }}</td>
+              <td>
+                @if (eligible(r)) {
+                  <button class="secondary" (click)="chooseRequest(r)" [disabled]="busy()">
+                    Lập hóa đơn
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (!queue.content.length) {
+      <p class="empty">Chưa có yêu cầu xuất hóa đơn.</p>
+    }
+    <div class="pagination">
+      <button
+        class="secondary"
+        (click)="loadQueue(requestPage() - 1)"
+        [disabled]="queue.first || loading() || busy()"
+      >
+        Trước</button
+      ><span>Trang {{ queue.number + 1 }} · {{ queue.totalElements }} yêu cầu</span
+      ><button
+        class="secondary"
+        (click)="loadQueue(requestPage() + 1)"
+        [disabled]="queue.last || loading() || busy()"
+      >
+        Sau
+      </button>
+    </div>
+  }
+</section>
 <section class="card">
   <h2>Danh sách hóa đơn</h2>
   <div class="field" style="margin-bottom: 24px">

@@ -12,6 +12,7 @@ import { ConfirmationService } from '../../shared/confirmation.service';
 import { positiveNumber } from '../../shared/validators';
 import { SessionService } from '../auth/session.service';
 import { staffKinds } from '../auth/access-policy';
+import { InventoryApi } from '../inventory/inventory.api';
 import { EmployeeApi } from '../employees/employee.api';
 import { OrderApi } from './order.api';
 import {
@@ -37,6 +38,30 @@ import {
 export class OrderDetailPage implements OnInit {
   private readonly api = inject(OrderApi);
   private readonly staffApi = inject(EmployeeApi);
+  private readonly inventory = inject(InventoryApi);
+  readonly materialChoices = new PagedList((page, query) => this.inventory.materials(page, query));
+  readonly issueForm = new FormGroup({
+    materialId: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    quantity: new FormControl<number | null>(null, [Validators.required, positiveNumber]),
+  });
+  readonly issuedMaterials = new PagedList((page) => this.inventory.issuedMaterials(this.id, page));
+  readonly canViewMaterials = computed(
+    () =>
+      !this.employee &&
+      this.session.managesOrders() &&
+      this.session.can('inventory') &&
+      this.session.has('READ_ORDERS'),
+  );
+  readonly canIssue = computed(() => {
+    const order = this.order();
+    return (
+      !!order &&
+      order.status !== 'COMPLETED' &&
+      order.status !== 'CANCELED' &&
+      this.canViewMaterials() &&
+      this.session.has('WRITE_INVENTORY')
+    );
+  });
   readonly session = inject(SessionService);
   private readonly confirm = inject(ConfirmationService);
   private readonly route = inject(ActivatedRoute);
@@ -83,6 +108,7 @@ export class OrderDetailPage implements OnInit {
   private requestVersion = 0;
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.assignment.controls.userId.reset();
       this.id = params.get('id') ?? '';
       void this.load();
     });
@@ -104,6 +130,15 @@ export class OrderDetailPage implements OnInit {
         return;
       }
       this.order.set(order);
+      this.issueForm.reset();
+      if (this.canViewMaterials() && order.status !== 'CANCELED') {
+        this.issuedMaterials.items.set([]);
+        void this.issuedMaterials.reload();
+      }
+      if (this.canIssue()) {
+        this.materialChoices.items.set([]);
+        void this.materialChoices.reload();
+      }
       this.addressControl.setValue(order.customerAddress?.id ?? '');
       const [, deletable] = await Promise.all([
         this.canAssign() ? this.choices.load(0) : Promise.resolve([]),
@@ -175,9 +210,39 @@ export class OrderDetailPage implements OnInit {
     if (await this.confirm.ask('Xóa hạng mục rèm?', 'Hạng mục này sẽ bị xóa khỏi đơn hàng.', true))
       await this.mutate(() => firstValueFrom(this.api.deleteCurtain(id)), 'Đã xóa rèm.');
   }
+  async issueMaterial(): Promise<void> {
+    const order = this.order();
+    if (!order || !this.canIssue() || this.busy() || this.materialChoices.loading()) return;
+    this.issueForm.markAllAsTouched();
+    const { materialId, quantity } = this.issueForm.getRawValue();
+    const material = this.materialChoices.items().find((m) => m.id === materialId);
+    if (this.issueForm.invalid || !material || quantity === null) return;
+    if (quantity > material.quantity) {
+      this.issueForm.controls.quantity.setErrors({ insufficient: true });
+      return;
+    }
+    if (
+      !(await this.confirm.ask(
+        'Xác nhận xuất kho',
+        `Xuất ${quantity} ${material.unit} ${material.name} cho đơn ${order.id.slice(0, 8)}?`,
+      ))
+    )
+      return;
+    if (order !== this.order() || !this.canIssue()) return;
+    await this.mutate(
+      () => firstValueFrom(this.inventory.stockOut(materialId, order.id, quantity)),
+      'Đã xuất vật tư cho đơn hàng.',
+    );
+  }
   eligibleUsers(): User[] {
     const kind = this.assignment.controls.role.value === 'SEWER' ? 'sewer' : 'installer';
     return this.users().filter((user) => staffKinds(user.roles ?? []).includes(kind));
+  }
+  incompatibleUser(): User | undefined {
+    const id = this.assignment.controls.userId.value;
+    return id && !this.eligibleUsers().some((user) => user.id === id)
+      ? this.users().find((user) => user.id === id)
+      : undefined;
   }
   async assign(): Promise<void> {
     if (

@@ -61,6 +61,17 @@
             [formControl]="orderSearch"
             (input)="form.controls.orderId.reset(); orderChoices.search($event)"
           />
+        </div>
+      }
+      <div class="field">
+        <label for="stock-quantity">Số lượng *</label
+        ><input id="stock-quantity" type="number" step="any" formControlName="quantity" />
+        @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+          <small class="field-error">Số lượng phải lớn hơn 0.</small>
+        }
+      </div>
+      @if (mode() === 'OUT') {
+        <div class="field">
           <label for="stock-order">Đơn hàng nhận vật tư *</label
           ><select id="stock-order" formControlName="orderId">
             <option value="">Chọn đơn hàng</option>
@@ -73,13 +84,6 @@
           }
         </div>
       }
-      <div class="field">
-        <label for="stock-quantity">Số lượng *</label
-        ><input id="stock-quantity" type="number" step="any" formControlName="quantity" />
-        @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
-          <small class="field-error">Số lượng phải lớn hơn 0.</small>
-        }
-      </div>
     </div>
     <button type="submit" style="margin-top: 20px" [disabled]="busy() || loading()">
       {{ busy() ? 'Đang ghi nhận…' : mode() === 'IN' ? 'Lưu nhập kho' : 'Lưu xuất kho' }}

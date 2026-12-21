@@ -161,6 +161,84 @@
       </div>
     </aside>
   </div>
+  @if (canViewMaterials() && o.status !== 'CANCELED') {
+    <section class="card">
+      <h2>Vật tư đã xuất</h2>
+      @if (issuedMaterials.items().length) {
+        <div class="table-wrap" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Vật tư</th>
+                <th scope="col">Tổng số lượng</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (material of issuedMaterials.items(); track material.id) {
+                <tr>
+                  <td>{{ material.name }}</td>
+                  <td>{{ material.quantity | number: '1.0-6' }} {{ material.unit }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (!issuedMaterials.loading() && !issuedMaterials.error()) {
+        <p class="muted">Chưa xuất vật tư cho đơn hàng này.</p>
+      }
+      <app-list-pager [list]="issuedMaterials" label="vật tư" [append]="true" />
+      @if (issuedMaterials.error()) {
+        <button type="button" class="secondary" (click)="issuedMaterials.reload()">Thử lại</button>
+      }
+    </section>
+  }
+  @if (canIssue()) {
+    <form class="card" [formGroup]="issueForm" (ngSubmit)="issueMaterial()">
+      <h2>Xuất vật tư cho đơn hàng</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="issue-material">Vật tư *</label>
+          <select
+            id="issue-material"
+            formControlName="materialId"
+            (change)="issueForm.controls.quantity.updateValueAndValidity()"
+          >
+            <option value="">Chọn vật tư</option>
+            @for (m of materialChoices.items(); track m.id) {
+              <option [value]="m.id">{{ m.name }} · Tồn {{ m.quantity }} {{ m.unit }}</option>
+            }
+          </select>
+          <app-list-pager [list]="materialChoices" label="vật tư" [append]="true" />
+          @if (materialChoices.error()) {
+            <button type="button" (click)="issueForm.reset(); materialChoices.reload()">
+              Thử lại
+            </button>
+          }
+          @if (issueForm.controls.materialId.touched && issueForm.controls.materialId.invalid) {
+            <small class="field-error">Vui lòng chọn vật tư.</small>
+          }
+        </div>
+        <div class="field">
+          <label for="issue-quantity">Số lượng *</label>
+          <input id="issue-quantity" type="number" step="any" formControlName="quantity" />
+          @if (issueForm.controls.quantity.touched && issueForm.controls.quantity.invalid) {
+            <small class="field-error">{{
+              issueForm.controls.quantity.hasError('insufficient')
+                ? 'Số lượng vượt quá tồn kho.'
+                : 'Số lượng phải lớn hơn 0.'
+            }}</small>
+          }
+        </div>
+      </div>
+      <button
+        type="submit"
+        style="margin-top: 20px"
+        [disabled]="busy() || materialChoices.loading()"
+      >
+        Xuất kho
+      </button>
+    </form>
+  }
   <section class="card">
     <h2>Nhân viên phụ trách</h2>
     @for (a of o.assignments; track a.id) {
@@ -185,27 +263,33 @@
             <label for="assign-user">Nhân viên đang làm việc</label
             ><select id="assign-user" formControlName="userId">
               <option value="">Chọn nhân viên</option>
+              @if (incompatibleUser(); as u) {
+                <option [value]="u.id">{{ u.name }} · {{ u.phone }}</option>
+              }
               @for (u of eligibleUsers(); track u.id) {
                 <option [value]="u.id">{{ u.name }} · {{ u.phone }}</option>
               }</select
             ><app-list-pager [list]="choices" label="nhân viên" [append]="true" />
+            @if (incompatibleUser()) {
+              <small class="field-error" role="alert"
+                >Nhân viên chưa có vai trò phù hợp với công việc này.</small
+              >
+            }
             @if (assignment.controls.userId.touched && assignment.controls.userId.invalid) {
               <small class="field-error">Vui lòng chọn nhân viên.</small>
             }
           </div>
           <div class="field">
             <label for="assign-role">Công việc</label
-            ><select
-              id="assign-role"
-              formControlName="role"
-              (change)="assignment.controls.userId.setValue('')"
-            >
+            ><select id="assign-role" formControlName="role">
               <option value="SEWER">May rèm</option>
               <option value="INSTALLER">Lắp đặt</option>
             </select>
           </div>
         </div>
-        <button type="submit" style="margin-top: 20px" [disabled]="busy()">Phân công</button>
+        <button type="submit" style="margin-top: 20px" [disabled]="busy() || !!incompatibleUser()">
+          Phân công
+        </button>
       </form>
     }
   </section>

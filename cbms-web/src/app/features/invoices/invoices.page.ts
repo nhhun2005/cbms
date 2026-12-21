@@ -127,7 +127,16 @@ export class InvoicesPage implements OnInit {
   chooseRequest(request: InvoiceRequest): void {
     if (this.eligible(request)) this.chooseOrder(request.orderId);
   }
+  clearOrder(): void {
+    this.orderChoice.reset();
+    this.issuanceOrderId.set(null);
+  }
   chooseOrder(orderId: string): void {
+    if (!orderId) return this.clearOrder();
+    if (this.issuanceOrderId() === orderId) {
+      this.focusHeading(this.editorHeading);
+      return;
+    }
     const pending = this.requests()?.content.some(
       (request) => request.orderId === orderId && this.eligible(request),
     );
@@ -137,6 +146,7 @@ export class InvoicesPage implements OnInit {
     )
       return;
     this.selected.set(null);
+    this.orderChoice.setValue(this.eligibleOrders().some((o) => o.id === orderId) ? orderId : '');
     this.issuanceOrderId.set(orderId);
     this.editing.set(false);
     this.mode.set('discount');
@@ -146,7 +156,7 @@ export class InvoicesPage implements OnInit {
   }
   detail(invoice: Invoice): void {
     this.selected.set(invoice);
-    this.issuanceOrderId.set(null);
+    this.clearOrder();
     this.editing.set(false);
     this.discount.reset(invoice.discount);
     this.customPrice.reset(invoice.total);
@@ -192,6 +202,7 @@ export class InvoicesPage implements OnInit {
     )
       return;
     this.busy.set(true);
+    this.orderChoice.disable();
     this.error.set('');
     this.success.set('');
     try {
@@ -205,7 +216,7 @@ export class InvoicesPage implements OnInit {
             : this.api.custom(orderId!, customPrice!),
       );
       this.selected.set(result);
-      this.issuanceOrderId.set(null);
+      this.clearOrder();
       this.editing.set(false);
       this.success.set(invoice ? 'Đã cập nhật hóa đơn.' : 'Đã lập hóa đơn.');
       this.focusHeading(this.detailHeading);
@@ -213,6 +224,7 @@ export class InvoicesPage implements OnInit {
     } catch (e) {
       this.error.set(errorMessage(e));
     } finally {
+      this.orderChoice.enable();
       this.busy.set(false);
     }
   }

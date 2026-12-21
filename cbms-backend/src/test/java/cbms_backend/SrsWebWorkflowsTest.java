@@ -366,6 +366,31 @@ class SrsWebWorkflowsTest {
     }
 
     @Test
+    void issuedMaterialsCountOnlyActiveIssuesForTheRequestedOrder() throws Exception {
+        var owner = staff("Chủ tiệm");
+        var sewer = staff("Thợ may");
+        var customer = customer();
+        var active = order(customer, "ORDERED", "2096-02-04 09:30:00+07");
+        var canceled = order(customer, "CANCELED", "2096-02-04 09:35:00+07");
+        var material = jdbc.sql("insert into materials(name, unit, quantity) values ('Vải mẫu', 'm', 10) returning id")
+                .query(UUID.class).single();
+        jdbc.sql("""
+                insert into stock_movements(material_id, order_id, type, quantity, voided_at) values
+                (:m, :a, 'OUT', 2, null), (:m, :a, 'OUT', 1.5, null), (:m, :a, 'OUT', 4, now()),
+                (:m, :a, 'IN', 6, null), (:m, :c, 'OUT', 3, null)
+                """).param("m", material).param("a", active).param("c", canceled).update();
+        String path = BASE + "/stock-movements/orders/{id}/materials";
+        mvc.perform(get(path, active).session(owner.session()).param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(material.toString()))
+                .andExpect(jsonPath("$.data.content[0].unit").value("m"))
+                .andExpect(jsonPath("$.data.content[0].quantity").value(3.5));
+        mvc.perform(get(path, canceled).session(owner.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.content").isEmpty());
+        mvc.perform(get(path, active).session(sewer.session())).andExpect(status().isForbidden());
+    }
+
+    @Test
     void reversingAReceiptKeepsHistoryAndDoesNotUnlinkItsSupplier() throws Exception {
         var owner = staff("Chủ tiệm");
         UUID supplier = jdbc.sql("insert into suppliers(name) values (:name) returning id")

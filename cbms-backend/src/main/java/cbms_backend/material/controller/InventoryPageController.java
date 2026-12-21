@@ -1,5 +1,8 @@
 package cbms_backend.material.controller;
 
+import cbms_backend.auth.service.StaffAccess;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import cbms_backend.core.paging.PageQuery;
 import cbms_backend.core.paging.PageResult;
 import cbms_backend.core.util.ApiResponse;
@@ -30,6 +33,16 @@ public class InventoryPageController {
     @GetMapping("/stock-movements/sources")
     public ApiResponse<PageResult<InventoryPages.Source>> sources(PageQuery page) {
         return ApiResponse.success(pages.sources(page));
+    }
+
+    @GetMapping("/stock-movements/orders/{orderId}/materials")
+    public ApiResponse<PageResult<InventoryPages.IssuedMaterial>> issuedMaterials(
+            @PathVariable UUID orderId, PageQuery page, Authentication authentication) {
+        var staff = StaffAccess.require(authentication);
+        if (!staff.managesOrders() || !staff.has("READ_ORDERS")) {
+            throw new AccessDeniedException("Không có quyền xem vật tư của đơn hàng.");
+        }
+        return ApiResponse.success(pages.issuedMaterials(page, orderId));
     }
 
     @GetMapping("/stock-movements/history/page")
